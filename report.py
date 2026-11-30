@@ -161,6 +161,23 @@ def build_incidents(rows, now):
     return incidents
 
 
+def zone_from_points(pl, r_m=35):
+    try:
+        from shapely.geometry import MultiPoint
+    except ImportError:
+        return None
+    lat0, lon0 = pl[0]
+    kx, ky = 111320 * 0.7217, 110570
+    mp = MultiPoint([((b - lon0) * kx, (a - lat0) * ky) for a, b in pl])
+    u = mp.buffer(r_m, quad_segs=4).buffer(15).buffer(-15).simplify(4)
+    out = []
+    for g in getattr(u, "geoms", [u]):
+        if g.area < 200:
+            continue
+        out.append([[round(lat0 + y / ky, 5), round(lon0 + x / kx, 5)] for x, y in g.exterior.coords])
+    return out or None
+
+
 def main():
     now = datetime.now(TZ).replace(tzinfo=None, second=0, microsecond=0)
     rows = read_csv(os.path.join(DATA, "outages.csv"))
@@ -189,6 +206,18 @@ def main():
     ok_runs = [r for r in runs if r["status"] in ("ok", "empty")]
     per_day = Counter(dt(r["checked_at"]).strftime("%Y-%m-%d") for r in ok_runs if dt(r["checked_at"]))
     last = runs[-1] if runs else None
+    # зони по реалните електромери: всяка точка ± 35 м, слети и изгладени (по-точно от изпъкналата обвивка)
+    points = read_json(os.path.join(DATA, "tps_points.json"), {})
+    main_points = {}
+    for c, pl in points.items():
+        t = tps.get(c)
+        if not t or len(pl) < 3:
+            continue
+        if CITY in (t.get("city") or "").upper():
+            main_points[c] = pl
+        z = zone_from_points(pl)
+        if z:
+            tps[c] = {**t, "zone": z}
     streets = read_json(os.path.join(DATA, "tps_streets.json"), {})
     for c, names in streets.items():
         if c in tps:
@@ -205,6 +234,7 @@ def main():
         "addr": {c: v.get("streets", {}) for c, v in addr.get("tps", {}).items()},
         "addr_updated": addr.get("updated"),
         "planned": planned_items,
+        "points": main_points,
         "planned_since": iso(dt(plan.get("since"))) if plan.get("since") else None,
         "planned_checked": iso(dt(plan.get("checked"))) if plan.get("checked") else None,
         "city": CITY, "obstina": OBSTINA_NAME,
@@ -218,11 +248,11 @@ def main():
     os.makedirs(DOCS, exist_ok=True)
     with open(os.path.join(DOCS, "data.json"), "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
-    # всички страници от site/ (index.html, report.html …)
+    # всички файлове от site/ (страници, икони, manifest, sw.js)
     site_dir = os.path.dirname(SITE)
     if os.path.isdir(site_dir):
         for fn in os.listdir(site_dir):
-            if fn.endswith(".html"):
+            if os.path.isfile(os.path.join(site_dir, fn)) and not fn.startswith("."):
                 shutil.copyfile(os.path.join(site_dir, fn), os.path.join(DOCS, fn))
 
     # CSV за Excel — само основното село

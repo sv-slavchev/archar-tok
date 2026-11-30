@@ -135,7 +135,8 @@ def geometry(v):
         mlon = sorted(p[1] for p in pts)[len(pts) // 2]
         pts = [p for p in pts if ((p[0] - mlat) * 111) ** 2 + ((p[1] - mlon) * 80.5) ** 2 <= 1.44]
     hull = [[round(a, 5), round(b, 5)] for a, b in _hull(pts)]
-    return {"lat": round(lat, 5), "lon": round(lon, 5), "hull": hull if len(hull) >= 3 else []}
+    return {"lat": round(lat, 5), "lon": round(lon, 5), "hull": hull if len(hull) >= 3 else [],
+            "_pts": [[round(a, 5), round(b, 5)] for a, b in pts]}
 
 
 def save_geometry(recs):
@@ -150,13 +151,44 @@ def save_geometry(recs):
         if not g or not r["ceo"]:
             continue
         old = tps.get(r["ceo"])
+        geo = {k: v for k, v in g.items() if not k.startswith("_")}
         # пазим най-подробното очертание, което сме виждали
-        if old is None or len(g["hull"]) > len(old.get("hull", [])):
-            tps[r["ceo"]] = {"city": r["city"], **g}
+        if old is None or len(geo["hull"]) > len(old.get("hull", [])):
+            tps[r["ceo"]] = {"city": r["city"], **geo}
             changed = True
     if changed:
         with open(path, "w", encoding="utf-8") as f:
             json.dump(tps, f, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+    save_points(recs)
+
+
+MAX_POINTS = 2000      # на трафопост
+
+
+def save_points(recs):
+    """Координати на електромерите по трафопост (от картата на ЕРМ) → data/tps_points.json.
+    Натрупват се от всяко прекъсване; без адреси, само местоположение."""
+    path = os.path.join(DATA, "tps_points.json")
+    pts = {}
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            pts = json.load(f)
+    changed = False
+    for r in recs:
+        g = r.get("_geo") or {}
+        new = g.get("_pts") or []
+        if not new or not r["ceo"]:
+            continue
+        cur = pts.setdefault(r["ceo"], [])
+        seen = {(a, b) for a, b in cur}
+        add = [p for p in new if (p[0], p[1]) not in seen]
+        if add:
+            cur.extend(add)
+            del cur[MAX_POINTS:]
+            changed = True
+    if changed:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(pts, f, separators=(",", ":"), sort_keys=True)
 
 
 def load():
