@@ -211,8 +211,12 @@ def main():
     os.makedirs(DOCS, exist_ok=True)
     with open(os.path.join(DOCS, "data.json"), "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
-    if os.path.exists(SITE):
-        shutil.copyfile(SITE, os.path.join(DOCS, "index.html"))
+    # всички страници от site/ (index.html, report.html …)
+    site_dir = os.path.dirname(SITE)
+    if os.path.isdir(site_dir):
+        for fn in os.listdir(site_dir):
+            if fn.endswith(".html"):
+                shutil.copyfile(os.path.join(site_dir, fn), os.path.join(DOCS, fn))
 
     # CSV за Excel — само основното село
     with open(os.path.join(DATA, "incidents.csv"), "w", encoding="utf-8-sig", newline="") as f:
