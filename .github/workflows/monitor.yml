@@ -35,6 +35,9 @@ jobs:
           else
             python monitor.py --auto
           fi
+      - name: Улици и номера по трафопости от ЕРМ (веднъж седмично)
+        if: steps.mon.outputs.skipped != 'true'
+        run: python erm_streets.py --if-needed
       - name: Контур на селото и улици (само при нужда)
         if: steps.mon.outputs.skipped != 'true'
         run: python map_data.py --if-needed
