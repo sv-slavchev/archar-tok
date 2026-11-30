@@ -369,6 +369,7 @@ function buildLayout() {
     </section>
     <div class="kpis" id="kpis"></div>
     <div class="grid">
+      ${card("c-norms", "target", "Спрямо Общите условия на ЕРМ Запад", `<a class="btn" href="report.html" style="padding:8px 14px;font-size:13.5px">${icon("download")} Отчет за печат / PDF</a>`)}
       ${card("c-map", "map", "Карта на трафопостовете",
         `<div class="seg" id="mapmode"><button data-m="now" aria-pressed="true">Сега</button><button data-m="count">Брой</button><button data-m="hours">Часове</button></div>`)}
       ${card("c-week", "clock", "Последните 7 дни", "", "c7")}
@@ -400,7 +401,7 @@ function buildLayout() {
   else link.style.display = "none";
 }
 function renderAll() {
-  renderAddr(); renderKpis(); renderMap(); renderWeek(); renderPromise(); renderCal();
+  renderAddr(); renderKpis(); renderNorms(); renderMap(); renderWeek(); renderPromise(); renderCal();
   renderHour(); renderWd(); renderCompare($("#cmpmode [aria-pressed=true]").dataset.m); renderList();
 }
 
@@ -511,6 +512,35 @@ const streetSummary = (c, k = 99) => {
   const o = D.tps[c] && D.tps[c].streets;
   return o && o.length ? o.slice(0, k).map(esc).join(", ") : "";
 };
+
+/* ---------------- норми (Общи условия на ЕРМ Запад, одобрени с Решение ОУ-2/04.06.2021 на КЕВР) ---------------- */
+const BGN = 1.95583;
+const OU_URL = "https://ermzapad.bg/bg/zakonova-ramka/obshi-usloviya/za-dogovori-za-izpolzvane-na-elektrorazpredelitelnata-mrezha/";
+function penaltyLv(i) {                      // чл. 58: над 24 ч → 30 лв; над 36 ч → +20 лв за всеки започнали 12 ч
+  if (i.ongoing || i.h <= 24) return 0;
+  return 30 + (i.h > 36 ? 20 * Math.ceil((i.h - 36) / 12) : 0);
+}
+const money = lv => `${lv} лв. <span class="muted">(${(lv / BGN).toFixed(2).replace(".", ",")} €)</span>`;
+function renderNorms() {
+  const body = $("#c-norms .body"), L = inPeriod(MAIN);
+  const over24 = L.filter(i => i.h > 24), over8 = L.filter(i => !i.planned && i.h > 8);
+  const pen = L.reduce((s, i) => s + penaltyLv(i), 0);
+  const tile = (v, lab, d, bad) => `<div class="kpi" style="box-shadow:none"><div class="v num" style="${bad ? "color:var(--bad)" : ""}">${v}</div><div class="k" style="margin-top:4px">${lab}</div><div class="d">${d}</div></div>`;
+  body.innerHTML = `<div class="kpis" style="margin-top:0">
+      ${tile(over24.length, "прекъсвания над 24 часа", "основание за неустойка по чл. 58", over24.length)}
+      ${tile(over8.length, "непланирани над 8 часа", "ЕРМ трябва да уведоми засегнатите (чл. 22, ал. 5)", over8.length)}
+      ${tile(pen ? money(pen) : "0 лв.", "ориентировъчна неустойка", "сбор за един клиент, засегнат от всички тях", pen)}
+    </div>
+    <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">Какво казват правилата</summary>
+    <ul class="small" style="color:var(--ink-2);margin:8px 0 0;padding-left:18px;line-height:1.6">
+      <li><b>Планирани прекъсвания</b> се обявяват най-малко <b>48 часа</b> предварително — на сайта на ЕРМ, в медиите или по друг подходящ начин (чл. 22, ал. 3; чл. 50).</li>
+      <li>При авария ЕРМ започва възстановяване до <b>2 часа</b> в града и до <b>4 часа</b> извън града след сигнал; ако ще продължи над <b>8 часа</b>, уведомява засегнатите (чл. 22, ал. 5).</li>
+      <li>Ако клиентът остане без ток <b>над 24 часа</b> по вина на ЕРМ — неустойка <b>30 лв.</b>; над <b>36 часа</b> — още <b>20 лв.</b> за всеки започнал период от 12 часа (чл. 58).</li>
+      <li>Неустойка не се дължи при непреодолима сила и обстоятелства извън контрола на ЕРМ (чл. 49, 60) и при планирани прекъсвания до 24 часа.</li>
+      <li>Претенции за вреди: писмено уведомление до 5 дни (чл. 64); ЕРМ отговаря на жалби до 30 дни (чл. 66).</li>
+    </ul>
+    <p class="note">Източник: <a href="${OU_URL}" target="_blank" rel="noopener">Общи условия на договорите за използване на електроразпределителната мрежа на ЕРМ Запад</a> (Решение ОУ-2/04.06.2021 на КЕВР). Сумите в ОУ са в лева; в евро — по фиксирания курс 1,95583. Това е ориентир, а не правна консултация. Общите условия не определят максимален брой прекъсвания за един клиент годишно.</p></details>`;
+}
 
 /* ---------------- KPI ---------------- */
 function renderKpis() {
@@ -815,11 +845,12 @@ function renderList() {
     const s = scope(i), w = i.w;
     const wc = (!w || i.planned) ? "" : w.bad ? `<span class="chip bad">${icon(w.storm ? "zap" : w.snow ? "cloud" : "wind")} ${w.storm ? "буря" : w.snow ? "сняг" : w.gust >= D.thresholds.gust ? "вятър " + w.gust + " км/ч" : "дъжд " + w.rain + " мм"}</span>`
       : `<span class="chip">${icon("sun")} спокойно време</span>`;
+    const pl = penaltyLv(i) ? `<span class="chip live">над 24 ч · неустойка ${penaltyLv(i)} лв.</span>` : (!i.planned && i.h > 8 ? `<span class="chip bad">над 8 ч</span>` : "");
     const dl = i.delay != null && Math.abs(i.delay) > 10 ? `<span class="chip ${i.delay > 0 ? "bad" : ""}">${i.delay > 0 ? "+" + fH(i.delay / 60) + " след обявеното" : fH(-i.delay / 60) + " по-рано"}</span>` : "";
     return `<div class="item"><div class="ico ${i.planned ? "p" : "u"}">${icon(i.planned ? "cal" : "zapoff")}</div>
       <div><div class="t">${WDL[i.b.getDay()][0].toUpperCase() + WDL[i.b.getDay()].slice(1)}, ${fDY(i.b)} · ${fT(i.b)}–${i.ongoing ? "…" : fT(i.e)}</div>
       <div class="m">${i.ongoing ? `<span class="chip live">${icon("zapoff")} продължава</span>` : ""}<span class="chip"><i class="sw ${i.planned ? "p" : "u"}"></i>${i.planned ? "планирано" : "непланирано"}</span>
-      <span class="chip">${icon("home")} ${s.whole ? "цялото село" : `${s.k} от ${s.n} ТП`}</span>${wc}${dl}</div></div>
+      <span class="chip">${icon("home")} ${s.whole ? "цялото село" : `${s.k} от ${s.n} ТП`}</span>${wc}${pl}${dl}</div></div>
       <div class="dur num">${fH(i.h)}<small>${i.ongoing ? "досега" : "без ток"}</small></div></div>`;
   };
   body.innerHTML = `<div class="inc">${L.slice(0, listShown).map(item).join("")}</div>${L.length > listShown ? `<button class="more" id="more">Покажи още (${L.length - listShown})</button>` : ""}`;

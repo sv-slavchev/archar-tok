@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Справка за прекъсванията на електрозахранването</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M13 2 3 14h9l-1 8 10-12h-9z' fill='%23f5a524'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#16181d;--ink-2:#4b5059;--ink-3:#80858f;--line:#e2e0d9;--bg:#f5f4f0;--paper:#fff;--accent:#f5a524;--bad:#c62828;--plan:#3E7BFA;--unpl:#E5484D}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:11pt/1.5 Manrope,system-ui,"Segoe UI",Roboto,sans-serif}
+.bar{position:sticky;top:0;z-index:5;background:#16181d;color:#fff;padding:12px 16px}
+.bar .in{max-width:900px;margin:auto;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end}
+.bar label{display:block;font-size:11px;font-weight:700;opacity:.7;margin-bottom:3px}
+.bar input,.bar select{font:inherit;font-size:14px;padding:7px 9px;border-radius:9px;border:1px solid #444;background:#22252b;color:#fff}
+.bar .btn{all:unset;cursor:pointer;background:var(--accent);color:#1b1200;font-weight:800;padding:9px 16px;border-radius:10px;font-size:14px}
+.bar a{color:#fff;opacity:.8;font-size:13px}
+.page{max-width:900px;margin:18px auto 40px;background:var(--paper);padding:34px 40px;box-shadow:0 2px 18px rgba(0,0,0,.08);border-radius:6px}
+h1{font-size:20pt;margin:0 0 2px;letter-spacing:-.01em}
+h2{font-size:13pt;margin:22px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--ink)}
+.meta{color:var(--ink-2);font-size:10pt}
+.meta b{color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:10pt}
+th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:9pt;text-transform:uppercase;letter-spacing:.03em;color:var(--ink-2);border-bottom:1.5px solid var(--ink)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sum td:first-child{color:var(--ink-2)} .sum td:last-child{font-weight:700;text-align:right}
+.sw{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:1px}
+.flag{font-weight:700;color:var(--bad)}
+td.note2{font-size:9pt;color:var(--ink-2);white-space:nowrap}
+td.flag{white-space:nowrap}
+.rules li{margin-bottom:4px}
+.note{font-size:9.5pt;color:var(--ink-2)}
+.letter{border:1px dashed var(--ink-3);padding:16px 18px;border-radius:6px;font-size:11pt;line-height:1.6}
+.letter [contenteditable]{background:#fff8e6;border-radius:3px;padding:0 3px;outline:none}
+.letter [contenteditable]:focus{background:#ffefc2}
+.empty{color:var(--ink-3);padding:10px 0}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:700px){.page{padding:20px 16px;margin:0}.cols{grid-template-columns:1fr}table{font-size:9pt}}
+@media print{
+  @page{size:A4;margin:14mm 12mm}
+  body{background:#fff}
+  .bar,.noprint{display:none!important}
+  .page{box-shadow:none;margin:0;padding:0;max-width:none;border-radius:0}
+  h2{break-after:avoid} tr{break-inside:avoid}
+  .letter{break-before:page;border:none;padding:0}
+  .letter [contenteditable]{background:none;padding:0}
+  a{color:inherit;text-decoration:none}
+}
+</style>
+</head>
+<body>
+<div class="bar noprint"><div class="in">
+  <div><label for="from">От</label><input type="date" id="from"></div>
+  <div><label for="to">До</label><input type="date" id="to"></div>
+  <div><label for="scope">Обхват</label><select id="scope"><option value="">Цялото село</option></select></div>
+  <div><label for="incl">Включи</label><select id="incl"><option value="all">всички прекъсвания</option><option value="u">само непланирани</option><option value="bad">само над 8 ч / 24 ч</option></select></div>
+  <button class="btn" onclick="window.print()">Печат / Запази като PDF</button>
+  <a href="./">← към статистиката</a>
+</div></div>
+
+<div class="page" id="page"><p class="empty">Зареждане…</p></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const P = s => s ? new Date(s) : null, pad = n => String(n).padStart(2, "0");
+const fD = d => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`, fT = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const H = 3600e3, DAY = 864e5, BGN = 1.95583;
+const fH = h => { const m = Math.round(h * 60); return m < 60 ? `${m} мин` : `${Math.floor(m / 60)} ч${m % 60 ? " " + (m % 60) + " мин" : ""}`; };
+const title = s => s.toLowerCase().replace(/(^|[\s,.-])(\S)/g, (m, a, b) => a + b.toUpperCase()).replace(/ И /g, " и ");
+const MON = ["януари","февруари","март","април","май","юни","юли","август","септември","октомври","ноември","декември"];
+const penaltyLv = i => (i.ongoing || i.h <= 24) ? 0 : 30 + (i.h > 36 ? 20 * Math.ceil((i.h - 36) / 12) : 0);
+const eur = lv => (lv / BGN).toFixed(2).replace(".", ",");
+const OU_URL = "https://ermzapad.bg/bg/zakonova-ramka/obshi-usloviya/za-dogovori-za-izpolzvane-na-elektrorazpredelitelnata-mrezha/";
+let D, NOW, MAIN, TPS;
+
+fetch("data.json?" + Date.now()).then(r => r.json()).then(d => {
+  D = d; NOW = P(D.generated) || new Date();
+  const city = D.city.toUpperCase();
+  MAIN = D.incidents.filter(i => i.city.toUpperCase().includes(city)).map(i => ({...i, b: P(i.b), e: i.ongoing ? NOW : P(i.e), exp0: P(i.exp0)}));
+  MAIN.forEach(i => { if (i.ongoing) i.h = (NOW - i.b) / H; });
+  TPS = Object.entries(D.tps).filter(([, t]) => (t.city || "").toUpperCase().includes(city)).map(([c]) => c).sort();
+  // обхват: трафопост (с примерни улици)
+  $("#scope").innerHTML += TPS.map(c => {
+    const st = D.addr && D.addr[c] ? Object.keys(D.addr[c]).slice(0, 3).map(title).join(", ") : "";
+    return `<option value="${esc(c)}">${esc(c)}${st ? " — " + esc(st) : ""}</option>`;
+  }).join("");
+  const q = new URLSearchParams(location.search);
+  const first = D.first_check ? P(D.first_check) : new Date(NOW - 30 * DAY);
+  $("#from").value = q.get("from") || iso(first);
+  $("#to").value = q.get("to") || iso(NOW);
+  if (q.get("tp")) $("#scope").value = q.get("tp");
+  ["from", "to", "scope", "incl"].forEach(id => $("#" + id).addEventListener("change", render));
+  render();
+}).catch(e => { $("#page").innerHTML = `<p class="empty">Данните не можаха да се заредят (${esc(e.message)}).</p>`; });
+
+function render() {
+  const from = new Date($("#from").value + "T00:00"), to = new Date($("#to").value + "T23:59");
+  const tp = $("#scope").value, incl = $("#incl").value;
+  let L = MAIN.filter(i => i.b <= to && i.e >= from && (!tp || i.tps.includes(tp)));
+  const all = L;
+  if (incl === "u") L = L.filter(i => !i.planned);
+  if (incl === "bad") L = L.filter(i => i.h > 24 || (!i.planned && i.h > 8));
+  const u = all.filter(i => !i.planned), p = all.filter(i => i.planned);
+  const hrs = all.reduce((s, i) => s + i.h, 0), longest = all.reduce((a, i) => !a || i.h > a.h ? i : a, null);
+  const nTp = TPS.length || 1, whole = all.filter(i => i.tps.length >= Math.ceil(nTp * .85)).length;
+  const over24 = all.filter(i => i.h > 24), over8 = all.filter(i => !i.planned && i.h > 8);
+  const pen = all.reduce((s, i) => s + penaltyLv(i), 0);
+  const uw = u.filter(i => i.w), calm = uw.filter(i => !i.w.bad).length;
+  const days = Math.max(1, Math.round((Math.min(to, NOW) - from) / DAY));
+  const cityName = title(D.city);
+  const scopeTxt = tp ? `трафопост ${esc(tp)}${D.addr && D.addr[tp] ? " (ул. " + Object.keys(D.addr[tp]).map(title).map(esc).join(", ") + ")" : ""}` : `цялото село (${nTp} трафопоста)`;
+
+  // по месеци
+  const months = {};
+  for (const i of all) { const k = `${i.b.getFullYear()}-${pad(i.b.getMonth() + 1)}`; (months[k] ||= {n: 0, u: 0, h: 0}); months[k].n++; if (!i.planned) months[k].u++; months[k].h += i.h; }
+
+  const rows = L.map((i, k) => {
+    const flags = [];
+    if (i.h > 24) flags.push(`над 24 ч: ${penaltyLv(i)} лв.`);
+    else if (!i.planned && i.h > 8) flags.push("над 8 ч");
+    if (i.delay != null && i.delay > 15) flags.push(`+${fH(i.delay / 60)}`);
+    const w = i.w ? (i.w.bad ? `${i.w.storm ? "гръмотевици" : i.w.snow ? "сняг" : i.w.gust >= D.thresholds.gust ? "вятър " + i.w.gust + " км/ч" : "валеж " + i.w.rain + " мм"}` : "спокойно") : "—";
+    return `<tr><td class="n">${k + 1}</td><td style="white-space:nowrap">${fD(i.b)}</td><td class="n">${fT(i.b)}</td><td class="n">${i.ongoing ? "продължава" : fT(i.e) + (iso(i.e) !== iso(i.b) ? " (" + fD(i.e).slice(0, 5) + ")" : "")}</td>
+      <td class="n">${fH(i.h)}</td><td style="white-space:nowrap"><span class="sw" style="background:${i.planned ? "var(--plan)" : "var(--unpl)"}"></span>${i.planned ? "планирано" : "авария"}</td>
+      <td class="n">${i.tps.length}/${nTp}</td><td>${i.planned ? "—" : w}</td><td class="${i.h > 24 || (!i.planned && i.h > 8) ? "flag" : "note2"}">${flags.join(" · ")}</td></tr>`;
+  }).join("");
+
+  const today = fD(new Date());
+  const badList = over24.length ? over24 : over8;
+  $("#page").innerHTML = `
+  <h1>Справка за прекъсванията на електрозахранването</h1>
+  <div class="meta">с. <b>${esc(cityName)}</b>, община ${esc(D.obstina)}, област Видин · обхват: <b>${scopeTxt}</b><br>
+    Период: <b>${fD(from)} – ${fD(to > NOW ? NOW : to)}</b> (${days} дни) · изготвена на ${today}</div>
+
+  <h2>1. Обобщение</h2>
+  <div class="cols"><table class="sum">
+    <tr><td>Прекъсвания общо</td><td>${all.length}</td></tr>
+    <tr><td>&nbsp;&nbsp;непланирани (аварии)</td><td>${u.length}</td></tr>
+    <tr><td>&nbsp;&nbsp;планирани</td><td>${p.length}</td></tr>
+    <tr><td>Общо време без ток</td><td>${fH(hrs)}</td></tr>
+    <tr><td>Средна продължителност</td><td>${all.length ? fH(hrs / all.length) : "—"}</td></tr>
+    <tr><td>Най-дълго прекъсване</td><td>${longest ? fH(longest.h) + " (" + fD(longest.b) + ")" : "—"}</td></tr>
+  </table><table class="sum">
+    <tr><td>Засегнато цялото село</td><td>${whole} пъти</td></tr>
+    <tr><td>Непланирани при спокойно време*</td><td>${uw.length ? `${calm} от ${uw.length}` : "—"}</td></tr>
+    <tr><td>Непланирани над 8 часа</td><td>${over8.length}</td></tr>
+    <tr><td>Над 24 часа</td><td>${over24.length}</td></tr>
+    <tr><td>Ориентировъчна неустойка на клиент**</td><td>${pen} лв. (${eur(pen)} €)</td></tr>
+    <tr><td>Средно прекъсвания на 30 дни</td><td>${(all.length / days * 30).toFixed(1).replace(".", ",")}</td></tr>
+  </table></div>
+  ${Object.keys(months).length > 1 ? `<table style="margin-top:12px"><tr><th>Месец</th><th class="n">Прекъсвания</th><th class="n">от тях непланирани</th><th class="n">Без ток</th></tr>
+    ${Object.entries(months).sort().map(([k, v]) => `<tr><td>${MON[+k.slice(5) - 1]} ${k.slice(0, 4)}</td><td class="n">${v.n}</td><td class="n">${v.u}</td><td class="n">${fH(v.h)}</td></tr>`).join("")}</table>` : ""}
+
+  <h2>2. Списък на прекъсванията${incl !== "all" ? ` (${incl === "u" ? "само непланирани" : "само над 8 ч / 24 ч"})` : ""}</h2>
+  ${L.length ? `<table><tr><th class="n">№</th><th>Дата</th><th class="n">Начало</th><th class="n">Край***</th><th class="n">Продълж.</th><th>Вид</th><th class="n">ТП</th><th>Време*</th><th>Бележка****</th></tr>${rows}</table>`
+    : `<p class="empty">Няма прекъсвания в избрания период.</p>`}
+
+  <h2>3. Приложими правила</h2>
+  <ul class="rules note" style="font-size:10pt;color:var(--ink)">
+    <li>Планираните прекъсвания се обявяват най-малко 48 часа предварително (чл. 22, ал. 3 и чл. 50).</li>
+    <li>При авария възстановяването започва до 4 часа извън града след сигнал; при очаквана продължителност над 8 часа засегнатите се уведомяват (чл. 22, ал. 5).</li>
+    <li>„Авария“ = непланирано прекъсване. Без ток над 24 часа по вина на ЕРМ — неустойка 30 лв.; над 36 часа — допълнително 20 лв. за всеки започнал период от 12 часа (чл. 58).</li>
+    <li>Неустойка не се дължи при непреодолима сила/обстоятелства извън контрола на ЕРМ (чл. 49, 60) и при планирани прекъсвания до 24 часа (чл. 60, ал. 2).</li>
+  </ul>
+  <p class="note">Източник: Общи условия на договорите за използване на електроразпределителната мрежа на ЕРМ Запад, одобрени с Решение ОУ-2/04.06.2021 г. на КЕВР — ${OU_URL}</p>
+
+  <h2>4. Методика</h2>
+  <p class="note">Данните са събрани автоматично от публичната справка за аварии и планирани ремонти на ЕРМ Запад (info.ermzapad.bg) с проверка на всеки 15–30 минути от ${D.first_check ? fD(P(D.first_check)) : "—"}. Началото и обявеният край са според ЕРМ; *** краят е моментът, в който прекъсването изчезва от справката (точност ± половин интервал между проверките). Прекъсвания, непубликувани от ЕРМ, не са включени.
+  * „Спокойно време“: от 2 ч преди до 1 ч след началото няма пориви ≥ ${D.thresholds.gust} км/ч, валеж ≥ ${D.thresholds.rain} мм, сняг или гръмотевици (Open-Meteo).
+  **** „+X мин“ = токът е дошъл толкова по-късно от първоначално обявения от ЕРМ час. ** Сума по чл. 58 за един клиент от засегнатите трафопостове, ако прекъсването е по вина на ЕРМ; в евро по фиксирания курс 1,95583. Справката не е правна консултация.</p>
+
+  <div class="letter">
+    <p class="noprint note" style="margin-top:0">Чернова на писмо — полетата в жълто се редактират директно тук, после „Печат / Запази като PDF“. Справката по-горе се прилага към писмото.</p>
+    <p style="text-align:right">ДО<br><b>„Електроразпределителни мрежи Запад“ ЕАД</b><br>klienti@ermzapad.bg</p>
+    <p style="text-align:center;font-weight:800;font-size:13pt;margin:18px 0 4px">ЖАЛБА</p>
+    <p style="text-align:center;margin-top:0">от <span contenteditable>[име и фамилия]</span>, клиентски номер (ИТН) <span contenteditable>[………]</span>,<br>
+      адрес: с. ${esc(cityName)}, ул. <span contenteditable>[улица]</span> № <span contenteditable>[№]</span>, тел. <span contenteditable>[телефон]</span></p>
+    <p contenteditable>Уважаеми господи,</p>
+    <p contenteditable>В периода ${fD(from)} – ${fD(to > NOW ? NOW : to)} електрозахранването в с. ${esc(cityName)}${tp ? ` (трафопост ${esc(tp)})` : ""} е прекъсвано ${all.length} пъти, от които ${u.length} непланирано, с обща продължителност ${fH(hrs)}${uw.length ? `; ${calm} от непланираните прекъсвания са станали при спокойно време, без силен вятър, валеж или буря` : ""}. Подробна справка по дати и часове е приложена.</p>
+    ${badList.length ? `<p contenteditable>${over24.length ? `При ${over24.length} от прекъсванията останахме без ток повече от 24 часа (${over24.map(i => fD(i.b)).join(", ")}). На основание чл. 58 от Общите условия моля да ми бъде изплатена дължимата неустойка (ориентировъчно ${pen} лв.).` : `${over8.length} от непланираните прекъсвания са продължили над 8 часа (${over8.map(i => fD(i.b)).join(", ")}).`}</p>` : ""}
+    <p contenteditable>Моля да ми предоставите информация за причините за честите прекъсвания и за мерките, които ще бъдат предприети за подобряване на захранването в района, в срока по чл. 66 от Общите условия.</p>
+    <p>Приложение: Справка за прекъсванията за периода.</p>
+    <p style="display:flex;justify-content:space-between;margin-top:28px"><span>Дата: ${today}</span><span>Подпис: ……………………</span></p>
+  </div>`;
+}
+</script>
+</body>
+</html>
