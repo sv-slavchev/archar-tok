@@ -194,9 +194,12 @@ def main():
         if c in tps:
             tps[c] = {**tps[c], "streets": names}
     village = read_json(os.path.join(DATA, "village.json"), {})
+    addr = read_json(os.path.join(DATA, "tps_addr.json"), {})
     data = {
         "generated": iso(now),
         "outline": village.get("outline"),
+        "addr": {c: v.get("streets", {}) for c, v in addr.get("tps", {}).items()},
+        "addr_updated": addr.get("updated"),
         "city": CITY, "obstina": OBSTINA_NAME,
         "first_check": iso(dt(runs[0]["checked_at"])) if runs else None,
         "last_check": {"at": iso(dt(last["checked_at"])), "status": last["status"]} if last else None,
