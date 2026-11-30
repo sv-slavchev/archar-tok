@@ -50,6 +50,14 @@ h1{font-size:clamp(28px,6vw,44px);line-height:1.08;margin:14px 0 6px;font-weight
 .sub{color:var(--ink-2);margin:0 0 18px;max-width:640px}
 
 .status{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;padding:18px 20px;border-radius:var(--r);background:var(--surface);box-shadow:var(--shadow);border:1px solid var(--line)}
+#upcoming .up{display:flex;gap:12px;align-items:center;padding:12px 16px;margin-bottom:10px;border-radius:14px;background:color-mix(in srgb,var(--plan) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--plan) 35%,var(--line));font-size:14px}
+#upcoming .up svg{color:var(--plan);width:22px;height:22px;flex:none}
+#upcoming .up b{font-weight:800}
+.plan-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.plan-list li{display:grid;grid-template-columns:110px 1fr auto;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:14px}
+.plan-list li.me{border-color:var(--plan);background:color-mix(in srgb,var(--plan) 8%,var(--surface))}
+.plan-list .d{font-weight:800}.plan-list .d small{display:block;font-weight:600;color:var(--ink-3);font-size:12px}
+@media(max-width:520px){.plan-list li{grid-template-columns:1fr auto}.plan-list .c{grid-column:1/-1;order:3}}
 .status .dot{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;flex:none}
 .status .dot svg{width:24px;height:24px}
 .status.on .dot{background:var(--ok-bg);color:var(--ok)}
@@ -216,6 +224,7 @@ footer ul{margin:0;padding-left:18px}
     <div class="brand"><span class="logo"><svg viewBox="0 0 24 24"><use href="#i-zap"/></svg></span>Наблюдение на електрозахранването</div>
     <h1 id="title">Ток в Арчар</h1>
     <p class="sub" id="subtitle">Кога и колко време е нямало ток — по данни от сайта на ЕРМ Запад, проверявани автоматично.</p>
+    <div id="upcoming"></div>
     <div id="status" class="status unk" aria-live="polite"><div class="dot"><svg class="i"><use href="#i-alert"/></svg></div><div><h2>Зареждане…</h2></div></div>
   </header>
 
@@ -308,6 +317,7 @@ function init(data) {
     $("#period").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
     periodDays = +b.dataset.d; renderAll();
   });
+  initPlanned(); renderUpcoming();
   buildLayout(); buildAddr(); initMap(); renderAll(); renderFoot();
 }
 
@@ -372,6 +382,7 @@ function buildLayout() {
       ${card("c-norms", "target", "Спрямо Общите условия на ЕРМ Запад", `<a class="btn" href="report.html" style="padding:8px 14px;font-size:13.5px">${icon("download")} Отчет за печат / PDF</a>`)}
       ${card("c-map", "map", "Карта на трафопостовете",
         `<div class="seg" id="mapmode"><button data-m="now" aria-pressed="true">Сега</button><button data-m="count">Брой</button><button data-m="hours">Часове</button></div>`)}
+      ${card("c-plan", "cal", "Планирани прекъсвания по графика на ЕРМ", `<a class="chip" href="https://info.ermzapad.bg/webint/vok/avplan.php?BBKING=FYI" target="_blank" rel="noopener" style="text-decoration:none">Проверка по клиентски номер ↗</a>`)}
       ${card("c-week", "clock", "Последните 7 дни", "", "c7")}
       ${card("c-promise", "target", "Обещано и реално", "", "c5")}
       ${card("c-cal", "cal", "Календар", "")}
@@ -401,7 +412,7 @@ function buildLayout() {
   else link.style.display = "none";
 }
 function renderAll() {
-  renderAddr(); renderKpis(); renderNorms(); renderMap(); renderWeek(); renderPromise(); renderCal();
+  renderAddr(); renderKpis(); renderNorms(); renderPlanned(); renderMap(); renderWeek(); renderPromise(); renderCal();
   renderHour(); renderWd(); renderCompare($("#cmpmode [aria-pressed=true]").dataset.m); renderList();
 }
 
@@ -513,6 +524,53 @@ const streetSummary = (c, k = 99) => {
   return o && o.length ? o.slice(0, k).map(esc).join(", ") : "";
 };
 
+/* ---------------- планирани по графика ---------------- */
+let PLANNED = [];
+const NOTICE_SLACK = 6;   // графикът се проверява на 6 часа — толкова е неточността на „кога е обявено“
+function initPlanned() {
+  PLANNED = (D.planned || []).map(p => ({...p, b: P(p.b), e: P(p.e), seen: P(p.seen),
+    main: (p.city || "").toUpperCase().includes(CITY)}));
+}
+function planFor(i) {                          // планиран ред от графика за дадено прекъсване
+  if (!i.planned) return null;
+  return PLANNED.find(p => p.main && Math.abs(p.b - i.b) <= 3 * H) || null;
+}
+function noticeCheck(i) {                      // 48-часово предизвестие (чл. 22, ал. 3)
+  if (!i.planned || !D.planned_since) return null;
+  const since = P(D.planned_since);
+  if (i.b < new Date(+since + 2 * DAY)) return null;     // преди началото на следенето
+  const p = planFor(i);
+  if (!p) return {missing: true};
+  if (!p.seen) return null;
+  const h = (p.b - p.seen) / H;
+  return {hours: h, late: h < 48 - NOTICE_SLACK};
+}
+function renderUpcoming() {
+  const up = PLANNED.filter(p => p.main && p.b > NOW).sort((a, b) => a.b - b.b);
+  const el = $("#upcoming");
+  if (!up.length) { el.innerHTML = ""; return; }
+  const p = up[0], day = dayKey(p.b) === dayKey(NOW) ? "днес" : dayKey(p.b) === dayKey(new Date(+NOW + DAY)) ? "утре" : WDL[p.b.getDay()] + " " + fD(p.b);
+  el.innerHTML = `<div class="up">${icon("cal")}<div>Предстои <b>планирано прекъсване ${day}, ${fT(p.b)}–${fT(p.e)}</b> в част от ${esc(title(D.city))}${up.length > 1 ? ` (и още ${up.length - 1})` : ""}. ЕРМ не уточнява улиците — <a href="https://info.ermzapad.bg/webint/vok/avplan.php?BBKING=FYI" target="_blank" rel="noopener">проверете по клиентски номер</a>.</div></div>`;
+}
+function renderPlanned() {
+  const body = $("#c-plan .body");
+  const up = PLANNED.filter(p => p.e > NOW).sort((a, b) => a.b - b.b || b.main - a.main);
+  const pastMain = PLANNED.filter(p => p.main && p.e <= NOW).sort((a, b) => b.b - a.b).slice(0, 5);
+  const li = p => {
+    const day = dayKey(p.b) === dayKey(NOW) ? "Днес" : dayKey(p.b) === dayKey(new Date(+NOW + DAY)) ? "Утре" : WD[p.b.getDay()] + " " + fD(p.b);
+    const nt = p.seen ? Math.round((p.b - p.seen) / H) : null;
+    return `<li class="${p.main ? "me" : ""}"><span class="d">${day}<small>${fT(p.b)}–${fT(p.e)}</small></span>
+      <span class="c">Част от <b>${esc(short(p.city))}</b></span>
+      ${p.b <= NOW && p.e > NOW ? `<span class="chip live">${icon("zapoff")} тече сега</span>` : `<span class="chip ${nt != null && nt < 48 - NOTICE_SLACK ? "bad" : ""}">${nt != null ? `обявено ~${nt} ч по-рано` : "по графика"}</span>`}</li>`;
+  };
+  const checked = D.planned_checked ? ` Графикът е проверен в ${fT(P(D.planned_checked))} на ${fD(P(D.planned_checked))}.` : "";
+  if (!D.planned_since) { body.innerHTML = `<div class="empty">Графикът ще се появи след първата проверка.</div>`; return; }
+  body.innerHTML = (up.length ? `<ul class="plan-list">${up.map(li).join("")}</ul>`
+      : `<div class="empty">${icon("cal")}<br>Няма обявени планирани прекъсвания в община ${esc(D.obstina)} за следващите дни.</div>`) +
+    (pastMain.length ? `<p class="muted small" style="margin:14px 0 6px;font-weight:700">ПОСЛЕДНИ ПЛАНИРАНИ ЗА ${esc(CITY)}</p><ul class="plan-list">${pastMain.map(li).join("")}</ul>` : "") +
+    `<p class="note">ЕРМ Запад публикува графика по дни, обикновено 2–3 дни напред; „част от“ означава, че не всички адреси в селото са засегнати.${checked} „Обявено ~X ч по-рано“ е според това кога системата е видяла графика (± ${NOTICE_SLACK} ч).</p>`;
+}
+
 /* ---------------- норми (Общи условия на ЕРМ Запад, одобрени с Решение ОУ-2/04.06.2021 на КЕВР) ---------------- */
 const BGN = 1.95583;
 const OU_URL = "https://ermzapad.bg/bg/zakonova-ramka/obshi-usloviya/za-dogovori-za-izpolzvane-na-elektrorazpredelitelnata-mrezha/";
@@ -525,11 +583,13 @@ function renderNorms() {
   const body = $("#c-norms .body"), L = inPeriod(MAIN);
   const over24 = L.filter(i => i.h > 24), over8 = L.filter(i => !i.planned && i.h > 8);
   const pen = L.reduce((s, i) => s + penaltyLv(i), 0);
+  const nchk = L.map(noticeCheck).filter(Boolean), late = nchk.filter(n => n.late || n.missing).length;
   const tile = (v, lab, d, bad) => `<div class="kpi" style="box-shadow:none"><div class="v num" style="${bad ? "color:var(--bad)" : ""}">${v}</div><div class="k" style="margin-top:4px">${lab}</div><div class="d">${d}</div></div>`;
   body.innerHTML = `<div class="kpis" style="margin-top:0">
       ${tile(over24.length, "прекъсвания над 24 часа", "основание за неустойка по чл. 58", over24.length)}
       ${tile(over8.length, "непланирани над 8 часа", "ЕРМ трябва да уведоми засегнатите (чл. 22, ал. 5)", over8.length)}
       ${tile(pen ? money(pen) : "0 лв.", "ориентировъчна неустойка", "сбор за един клиент, засегнат от всички тях", pen)}
+      ${tile(nchk.length ? `${late}<small>от ${nchk.length}</small>` : "—", "планирани без 48 ч предизвестие", nchk.length ? "обявени по-късно или липсващи в графика (чл. 22, ал. 3)" : "следи се от " + (D.planned_since ? fDY(P(D.planned_since)) : "—"), late)}
     </div>
     <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">Какво казват правилата</summary>
     <ul class="small" style="color:var(--ink-2);margin:8px 0 0;padding-left:18px;line-height:1.6">
@@ -845,12 +905,14 @@ function renderList() {
     const s = scope(i), w = i.w;
     const wc = (!w || i.planned) ? "" : w.bad ? `<span class="chip bad">${icon(w.storm ? "zap" : w.snow ? "cloud" : "wind")} ${w.storm ? "буря" : w.snow ? "сняг" : w.gust >= D.thresholds.gust ? "вятър " + w.gust + " км/ч" : "дъжд " + w.rain + " мм"}</span>`
       : `<span class="chip">${icon("sun")} спокойно време</span>`;
+    const nc = noticeCheck(i);
+    const ncChip = nc ? (nc.missing ? `<span class="chip bad">не е в графика на ЕРМ</span>` : nc.late ? `<span class="chip bad">обявено ~${Math.round(nc.hours)} ч предварително</span>` : `<span class="chip good">обявено ~${Math.round(nc.hours)} ч предварително</span>`) : "";
     const pl = penaltyLv(i) ? `<span class="chip live">над 24 ч · неустойка ${penaltyLv(i)} лв.</span>` : (!i.planned && i.h > 8 ? `<span class="chip bad">над 8 ч</span>` : "");
     const dl = i.delay != null && Math.abs(i.delay) > 10 ? `<span class="chip ${i.delay > 0 ? "bad" : ""}">${i.delay > 0 ? "+" + fH(i.delay / 60) + " след обявеното" : fH(-i.delay / 60) + " по-рано"}</span>` : "";
     return `<div class="item"><div class="ico ${i.planned ? "p" : "u"}">${icon(i.planned ? "cal" : "zapoff")}</div>
       <div><div class="t">${WDL[i.b.getDay()][0].toUpperCase() + WDL[i.b.getDay()].slice(1)}, ${fDY(i.b)} · ${fT(i.b)}–${i.ongoing ? "…" : fT(i.e)}</div>
       <div class="m">${i.ongoing ? `<span class="chip live">${icon("zapoff")} продължава</span>` : ""}<span class="chip"><i class="sw ${i.planned ? "p" : "u"}"></i>${i.planned ? "планирано" : "непланирано"}</span>
-      <span class="chip">${icon("home")} ${s.whole ? "цялото село" : `${s.k} от ${s.n} ТП`}</span>${wc}${pl}${dl}</div></div>
+      <span class="chip">${icon("home")} ${s.whole ? "цялото село" : `${s.k} от ${s.n} ТП`}</span>${wc}${pl}${ncChip}${dl}</div></div>
       <div class="dur num">${fH(i.h)}<small>${i.ongoing ? "досега" : "без ток"}</small></div></div>`;
   };
   body.innerHTML = `<div class="inc">${L.slice(0, listShown).map(item).join("")}</div>${L.length > listShown ? `<button class="more" id="more">Покажи още (${L.length - listShown})</button>` : ""}`;
@@ -865,6 +927,7 @@ function renderFoot() {
     <li>Краят на прекъсването е моментът, в който то изчезва от сайта на ЕРМ (± половин интервал между проверките). Много кратки прекъсвания може да не бъдат засечени.</li>
     <li>Включени са само прекъсванията, публикувани от ЕРМ. „Цялото село“ = засегнати поне 85% от известните ${MAIN_TPS.length} трафопоста в ${esc(title(D.city))}.</li>
     <li>„Спокойно време“: 2 ч преди до 1 ч след началото без пориви ≥ ${D.thresholds.gust} км/ч, валеж ≥ ${D.thresholds.rain} мм, сняг или гръмотевици (данни: Open-Meteo).</li>
+    <li>Планирани прекъсвания: дневните графици (PDF) на ЕРМ Запад, проверявани на 6 часа.</li>
     <li>Улици и номера по трафопости: справката на ЕРМ Запад, обновява се веднъж седмично. Някои адреси ЕРМ посочва при повече от един трафопост.</li>
     <li>Карта, контур на селото и улици: © сътрудници на OpenStreetMap (ODbL); сателит: Esri. Генерирано: ${fDT(NOW)}.</li></ul>`;
 }
