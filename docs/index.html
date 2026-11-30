@@ -8,6 +8,12 @@
 <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f5f4f0" media="(prefers-color-scheme: light)">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M13 2 3 14h9l-1 8 10-12h-9z' fill='%23f5a524'/></svg>">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ток Арчар">
+<script>try{const t=localStorage.getItem("archar-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -23,7 +29,7 @@
   --shadow:0 1px 2px rgba(20,20,30,.04),0 4px 16px rgba(20,20,30,.05);
   --r:18px;
 }
-@media (prefers-color-scheme:dark){:root{
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
   --bg:#0f1115; --surface:#171a20; --surface-2:#1e222a; --line:#2a2f38;
   --ink:#eef0f3; --ink-2:#b4bac4; --ink-3:#7e8591;
   --accent:#f5a524; --accent-ink:#f5c46b;
@@ -32,6 +38,15 @@
   --s0:#232730; --s1:#4a2a1c; --s2:#7a3a1c; --s3:#b5501f; --s4:#e5692c; --s5:#ff9a5c;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25);
 }}
+:root[data-theme=dark]{
+  --bg:#0f1115; --surface:#171a20; --surface-2:#1e222a; --line:#2a2f38;
+  --ink:#eef0f3; --ink-2:#b4bac4; --ink-3:#7e8591;
+  --accent:#f5a524; --accent-ink:#f5c46b;
+  --unpl:#EF5257; --plan:#4A86F7;
+  --ok:#3ccf8a; --ok-bg:#12301f; --bad:#ff6b6f; --bad-bg:#3a1517; --warn:#f5b54a; --warn-bg:#33270f;
+  --s0:#232730; --s1:#4a2a1c; --s2:#7a3a1c; --s3:#b5501f; --s4:#e5692c; --s5:#ff9a5c;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25);
+}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
@@ -42,11 +57,66 @@ svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .num{font-variant-numeric:tabular-nums}
 
 /* hero */
-header.hero{padding:28px 0 8px}
+header.hero{padding:18px 0 4px}
+.toprow{display:flex;align-items:center;gap:12px}
+.toprow .brand{flex:1}
+.iconbtn{all:unset;cursor:pointer;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--surface);border:1px solid var(--line);color:var(--ink-2)}
+.iconbtn:focus-visible{outline:2px solid var(--accent)}
+.iconbtn svg{width:18px;height:18px}
+
+/* навигация: на компютър — лента горе; на телефон — лента с иконки долу */
+.tabs{position:sticky;top:0;z-index:1100;margin:14px -16px 0;padding:8px 16px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.tabs nav{display:flex;gap:4px;background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:4px}
+.tabs nav a{display:flex;align-items:center;gap:7px;padding:8px 13px;border-radius:10px;text-decoration:none;font-weight:700;font-size:14px;color:var(--ink-2);white-space:nowrap}
+.tabs nav a[aria-current=page]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.tabs nav a svg{width:17px;height:17px}
+.tabs nav a .dotlive{width:7px;height:7px;border-radius:50%;background:var(--bad);display:none}
+.tabs nav a.alert .dotlive{display:inline-block}
+.tabs .per{margin-left:auto;display:flex;align-items:center;gap:8px}
+.tabs .per .lbl{font-size:12.5px;color:var(--ink-3);font-weight:700}
+.tabs .per[hidden]{display:none}
+/* извън „Сега“ горната част е компактна: само статусът на един ред */
+body:not(.t-sega) #title, body:not(.t-sega) #upcoming{display:none}
+body:not(.t-sega) .status{padding:10px 14px;gap:12px;margin-top:10px;border-radius:14px}
+body:not(.t-sega) .status .dot{width:34px;height:34px;border-radius:11px}
+body:not(.t-sega) .status .dot svg{width:18px;height:18px}
+body:not(.t-sega) .status h2{font-size:15px}
+body:not(.t-sega) .status p{display:none}
+@media(max-width:640px){body:not(.t-sega) .status .meta{display:none}}
+section.tab{display:none;animation:fade .18s ease}
+section.tab.on{display:block}
+@keyframes fade{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}
+.tabhead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:18px 0 4px}
+.tabhead h2{margin:0;font-size:22px;font-weight:800;letter-spacing:-.01em}
+.tabhead p{margin:0;color:var(--ink-3);font-size:13.5px}
+@media(max-width:760px){
+  .tabs{margin-top:10px;padding:8px 16px;justify-content:center}
+  .tabs nav{position:fixed;left:0;right:0;bottom:0;z-index:1200;border-radius:0;border:none;border-top:1px solid var(--line);background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:6px 4px calc(6px + env(safe-area-inset-bottom));justify-content:space-around;gap:0}
+  .tabs nav a{flex-direction:column;gap:3px;padding:6px 4px;font-size:11px;font-weight:700;flex:1;align-items:center;border-radius:12px;position:relative}
+  .tabs nav a svg{width:22px;height:22px}
+  .tabs nav a[aria-current=page]{background:none;box-shadow:none;color:var(--accent-ink)}
+  .tabs nav a[aria-current=page] svg{stroke-width:2.4}
+  .tabs nav a .dotlive{position:absolute;top:4px;right:calc(50% - 16px)}
+  .tabs .per{margin:0;width:100%;justify-content:center}
+  .tabs .per .lbl{display:none}
+  .tabs{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--bg)}   /* иначе долната лента не стои фиксирана */
+  .tabs:has(.per[hidden]){padding:0;margin:0;border:none;min-height:0}
+  .wrap{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+  .tabhead{flex-direction:column;align-items:flex-start;gap:2px}
+  .tabhead h2{font-size:20px}
+}
+.cta{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.cta p{margin:0;flex:1;min-width:220px;color:var(--ink-2)}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.filters button{all:unset;cursor:pointer;padding:6px 11px;border-radius:999px;font-size:13px;font-weight:700;background:var(--surface-2);color:var(--ink-2);border:1px solid var(--line)}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.summary{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:10px;align-items:stretch}
+.summary .mini div{background:var(--surface-2)}
+@media(max-width:640px){.summary{grid-template-columns:1fr}}
 .brand{display:flex;align-items:center;gap:10px;color:var(--ink-2);font-weight:600;font-size:13px;letter-spacing:.02em;text-transform:uppercase}
 .brand .logo{width:28px;height:28px;border-radius:9px;background:var(--accent);display:grid;place-items:center;color:#1b1200}
 .brand .logo svg{width:16px;height:16px;fill:currentColor;stroke:none}
-h1{font-size:clamp(28px,6vw,44px);line-height:1.08;margin:14px 0 6px;font-weight:800;letter-spacing:-.02em}
+h1{font-size:clamp(26px,5vw,38px);line-height:1.08;margin:12px 0 4px;font-weight:800;letter-spacing:-.02em}
 .sub{color:var(--ink-2);margin:0 0 18px;max-width:640px}
 
 .status{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;padding:18px 20px;border-radius:var(--r);background:var(--surface);box-shadow:var(--shadow);border:1px solid var(--line)}
@@ -70,14 +140,13 @@ h1{font-size:clamp(28px,6vw,44px);line-height:1.08;margin:14px 0 6px;font-weight
 @media(max-width:640px){.status{grid-template-columns:auto 1fr;gap:12px 14px;padding:16px}.status .meta{grid-column:2;text-align:left;margin:0;white-space:normal}.status h2{font-size:17px}}
 
 /* period bar */
-.periodbar{position:sticky;top:0;z-index:1000;margin:18px -16px 0;padding:10px 16px;background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:center;gap:12px}
+
 .seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px;overflow-x:auto;scrollbar-width:none;max-width:100%}
 .seg::-webkit-scrollbar{display:none}
 .seg button{all:unset;cursor:pointer;padding:7px 12px;border-radius:9px;font-weight:600;font-size:13.5px;color:var(--ink-2);white-space:nowrap}
 .seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .seg button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.periodbar .lbl{font-size:13px;color:var(--ink-3);font-weight:600}
-@media(max-width:640px){.periodbar .lbl{display:none}}
+
 
 /* kpis */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:12px}
@@ -103,10 +172,11 @@ h1{font-size:clamp(28px,6vw,44px);line-height:1.08;margin:14px 0 6px;font-weight
 .empty{padding:26px 10px;text-align:center;color:var(--ink-3);font-size:14px}
 
 /* map */
-#map{height:440px;border-radius:14px;overflow:hidden;background:var(--surface-2);z-index:0}
-@media(max-width:640px){#map{height:360px}}
+#map{height:min(68vh,620px);border-radius:14px;overflow:hidden;background:var(--surface-2);z-index:0}
+@media(max-width:640px){#map{height:62vh}}
 .leaflet-container{font:inherit;background:var(--surface-2)}
-@media (prefers-color-scheme:dark){.osm-tiles{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .osm-tiles{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}}
+:root[data-theme=dark] .osm-tiles{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}
 .leaflet-interactive:focus{outline:none}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
 .leaflet-popup-content{margin:12px 14px;font-size:13.5px;line-height:1.45}
@@ -214,6 +284,9 @@ footer ul{margin:0;padding-left:18px}
     <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></symbol>
     <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0 5 5L22 13.6 13.6 22l-2.3-2.3a4 4 0 0 0-5-5L2 10.4 10.4 2z"/></symbol>
     <symbol id="i-wind" viewBox="0 0 24 24"><path d="M9.6 4.6A2 2 0 1 1 11 8H2M12.6 19.4A2 2 0 1 0 14 16H2M17.7 7.7A2.5 2.5 0 1 1 19.5 12H2"/></symbol>
+    <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0zM12 3l-1 2h2z"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+    <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
   </defs>
 </svg>
@@ -221,23 +294,32 @@ footer ul{margin:0;padding-left:18px}
 
 <div class="wrap">
   <header class="hero">
-    <div class="brand"><span class="logo"><svg viewBox="0 0 24 24"><use href="#i-zap"/></svg></span>Наблюдение на електрозахранването</div>
+    <div class="toprow">
+      <div class="brand"><span class="logo"><svg viewBox="0 0 24 24"><use href="#i-zap"/></svg></span>Наблюдение на електрозахранването</div>
+      <button class="iconbtn" id="themebtn" type="button" aria-label="Тема" title="Тема: автоматично"><svg class="i"><use href="#i-auto"/></svg></button>
+    </div>
     <h1 id="title">Ток в Арчар</h1>
-    <p class="sub" id="subtitle">Кога и колко време е нямало ток — по данни от сайта на ЕРМ Запад, проверявани автоматично.</p>
-    <div id="upcoming"></div>
     <div id="status" class="status unk" aria-live="polite"><div class="dot"><svg class="i"><use href="#i-alert"/></svg></div><div><h2>Зареждане…</h2></div></div>
+    <div id="upcoming" style="margin-top:10px"></div>
   </header>
 
-  <div class="periodbar">
-    <span class="lbl">Период:</span>
-    <div class="seg" id="period" role="group" aria-label="Период">
-      <button data-d="7">7 дни</button><button data-d="30" aria-pressed="true">30 дни</button><button data-d="90">3 месеца</button><button data-d="365">Година</button><button data-d="0">Всичко</button>
+  <div class="tabs">
+    <nav id="nav" aria-label="Раздели">
+      <a href="#sega" data-tab="sega"><svg class="i"><use href="#i-zap"/></svg><span>Сега</span><i class="dotlive"></i></a>
+      <a href="#karta" data-tab="karta"><svg class="i"><use href="#i-map"/></svg><span>Карта</span></a>
+      <a href="#statistika" data-tab="statistika"><svg class="i"><use href="#i-bars"/></svg><span>Статистика</span></a>
+      <a href="#prekasvania" data-tab="prekasvania"><svg class="i"><use href="#i-list"/></svg><span>Прекъсвания</span></a>
+      <a href="#prava" data-tab="prava"><svg class="i"><use href="#i-scale"/></svg><span>Права</span></a>
+    </nav>
+    <div class="per" id="perwrap" hidden>
+      <span class="lbl">Период:</span>
+      <div class="seg" id="period" role="group" aria-label="Период">
+        <button data-d="7">7 дни</button><button data-d="30" aria-pressed="true">30 дни</button><button data-d="90">3 мес.</button><button data-d="365">Година</button><button data-d="0">Всичко</button>
+      </div>
     </div>
   </div>
 
   <main id="app"><div class="loading">Зареждане на данните…</div></main>
-
-  <footer id="foot"></footer>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -295,6 +377,7 @@ document.addEventListener("click", hideTip);
 addEventListener("scroll", hideTip, {passive: true});
 
 /* ---------------- данни ---------------- */
+const meterDots = [];
 let D, NOW, CITY, MAIN_TPS, ALL, MAIN, periodDays = 30, map, tpLayers = {}, mapMode = "now";
 
 fetch("data.json?" + Date.now()).then(r => r.json()).then(init).catch(e => {
@@ -318,7 +401,8 @@ function init(data) {
     periodDays = +b.dataset.d; renderAll();
   });
   initPlanned(); renderUpcoming();
-  buildLayout(); buildAddr(); initMap(); renderAll(); renderFoot();
+  buildLayout(); buildAddr(); initMap(); renderAll(); renderFoot(); initTabs();
+  $("#nav a[data-tab=sega]").classList.toggle("alert", MAIN.some(i => i.ongoing));
 }
 
 function inPeriod(list) {
@@ -366,8 +450,10 @@ function card(id, ic, ttl, extra = "", cls = "") {
   return `<section class="card ${cls}" id="${id}"><div class="hd"><h3><span class="ic">${icon(ic)}</span>${ttl}</h3>${extra}</div><div class="body"></div></section>`;
 }
 function buildLayout() {
+  const head = (t, p) => `<div class="tabhead"><h2>${t}</h2>${p ? `<p>${p}</p>` : ""}</div>`;
   $("#app").innerHTML = `
-    <section class="card" id="c-addr"><div class="hd"><h3><span class="ic">${icon("home")}</span>Моят адрес</h3>
+  <section class="tab" id="tab-sega" aria-label="Сега">
+    <section class="card" id="c-addr" style="margin-top:14px"><div class="hd"><h3><span class="ic">${icon("home")}</span>Моят адрес</h3>
       <span class="muted small" id="addr-upd"></span></div>
       <form class="addr-form" id="addr-form" autocomplete="off">
         <div><label for="a-street">Улица</label><input id="a-street" list="dl-streets" placeholder="напр. Васил Левски" enterkeyhint="next"></div>
@@ -377,23 +463,54 @@ function buildLayout() {
       </form>
       <div id="addr-out"><p class="hint">Въведете улица и номер, за да видите кой трафопост ви захранва, има ли ток в момента и колко често спира точно при вас. Адресът се запомня само в този браузър.</p></div>
     </section>
+    <div class="grid">
+      ${card("c-sum", "bars", "Последните 30 дни", `<a class="chip" href="#statistika" style="text-decoration:none">Цялата статистика →</a>`)}
+      ${card("c-week", "clock", "Последните 7 дни по часове", "")}
+    </div>
+  </section>
+
+  <section class="tab" id="tab-karta" aria-label="Карта">
+    ${head("Карта на трафопостовете", "Зоните на захранване в селото и как са засегнати за избрания период")}
+    <div class="grid">
+      ${card("c-map", "map", "Зони по трафопости",
+        `<div class="seg" id="mapmode"><button data-m="now" aria-pressed="true">Сега</button><button data-m="count">Брой</button><button data-m="hours">Часове</button></div>`)}
+    </div>
+  </section>
+
+  <section class="tab" id="tab-statistika" aria-label="Статистика">
+    ${head("Статистика", "Колко често, кога и колко дълго спира токът")}
     <div class="kpis" id="kpis"></div>
     <div class="grid">
-      ${card("c-norms", "target", "Спрямо Общите условия на ЕРМ Запад", `<a class="btn" href="report.html" style="padding:8px 14px;font-size:13.5px">${icon("download")} Отчет за печат / PDF</a>`)}
-      ${card("c-map", "map", "Карта на трафопостовете",
-        `<div class="seg" id="mapmode"><button data-m="now" aria-pressed="true">Сега</button><button data-m="count">Брой</button><button data-m="hours">Часове</button></div>`)}
-      ${card("c-plan", "cal", "Планирани прекъсвания по графика на ЕРМ", `<a class="chip" href="https://info.ermzapad.bg/webint/vok/avplan.php?BBKING=FYI" target="_blank" rel="noopener" style="text-decoration:none">Проверка по клиентски номер ↗</a>`)}
-      ${card("c-week", "clock", "Последните 7 дни", "", "c7")}
-      ${card("c-promise", "target", "Обещано и реално", "", "c5")}
       ${card("c-cal", "cal", "Календар", "")}
       ${card("c-hour", "hour", "В кой час спира токът", "", "c6")}
       ${card("c-wd", "bars", "По дни от седмицата", "", "c6")}
+      ${card("c-promise", "target", "Обещано и реално", "", "c5")}
       ${card("c-cmp", "users", "Сравнение със съседните села",
-        `<div class="seg" id="cmpmode"><button data-m="n" aria-pressed="true">Брой</button><button data-m="h">Часове</button></div>`)}
-      ${card("c-list", "list", "Всички прекъсвания", `<a class="chip" href="https://github.com/" id="csvlink" style="text-decoration:none">${icon("download")} CSV за Excel</a>`)}
-    </div>`;
+        `<div class="seg" id="cmpmode"><button data-m="n" aria-pressed="true">Брой</button><button data-m="h">Часове</button></div>`, "c7")}
+    </div>
+  </section>
+
+  <section class="tab" id="tab-prekasvania" aria-label="Прекъсвания">
+    ${head("Прекъсвания", "Списък на записаните прекъсвания и графикът на ЕРМ")}
+    <div class="grid">
+      ${card("c-plan", "cal", "Планирани по графика на ЕРМ", `<a class="chip" href="https://info.ermzapad.bg/webint/vok/avplan.php?BBKING=FYI" target="_blank" rel="noopener" style="text-decoration:none">Проверка по клиентски номер ↗</a>`)}
+      ${card("c-list", "list", "Записани прекъсвания", `<div class="filters" id="lfilter"><button data-f="all" aria-pressed="true">Всички</button><button data-f="u">Аварии</button><button data-f="p">Планирани</button><button data-f="long">Над 8 ч</button></div>`)}
+    </div>
+  </section>
+
+  <section class="tab" id="tab-prava" aria-label="Права">
+    ${head("Права и отчет", "Какво гарантират Общите условия и как да подадете жалба")}
+    <div class="grid">
+      ${card("c-norms", "scale", "Спрямо Общите условия на ЕРМ Запад", "")}
+      <section class="card" id="c-report"><div class="cta"><span class="ic" style="width:46px;height:46px;border-radius:14px;background:var(--surface-2);display:grid;place-items:center">${icon("download")}</span>
+        <p><b style="color:var(--ink)">Отчет за печат / PDF</b><br>Справка за избран период — за цялото село или за един трафопост — с таблица на прекъсванията, приложимите правила и чернова на жалба до ЕРМ.</p>
+        <a class="btn" href="report.html">${icon("download")} Отвори отчета</a>
+        <a class="btn ghost" href="https://github.com/" id="csvlink">${icon("download")} CSV за Excel</a></div></section>
+      <section class="card" id="c-about"><div class="hd"><h3><span class="ic">${icon("alert")}</span>За данните</h3></div><div class="body" id="foot"></div></section>
+    </div>
+  </section>`;
   $("#c-map .body").innerHTML = `<div id="map"></div><div class="legend" id="maplegend"></div><ul class="toplist" id="toplist"></ul>
-    <p class="note">Зоните са приблизителни — очертани по адресите, които ЕРМ свързва с всеки трафопост; пунктирът е контурът на селото. Номерата на картата са на трафопостовете; натиснете зона за подробности.</p>`;
+    <p class="note">Зоните са очертани по местата на електромерите, които ЕРМ свързва с всеки трафопост (точките се натрупват при всяко прекъсване); пунктирът е контурът на селото. Номерата на картата са на трафопостовете; натиснете зона за подробности.</p>`;
   $("#mapmode").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
     $("#mapmode").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
@@ -411,8 +528,59 @@ function buildLayout() {
   if (m && repo) link.href = `https://github.com/${m[1]}/${repo}/blob/main/data/incidents.csv`;
   else link.style.display = "none";
 }
+/* ---------------- раздели ---------------- */
+const TABS = ["sega", "karta", "statistika", "prekasvania", "prava"];
+const PERIOD_TABS = new Set(["karta", "statistika", "prekasvania", "prava"]);
+let curTab = null, mapShown = false;
+function go(tab, scroll) {
+  if (!TABS.includes(tab)) tab = "sega";
+  curTab = tab;
+  TABS.forEach(t => $("#tab-" + t).classList.toggle("on", t === tab));
+  $("#nav").querySelectorAll("a").forEach(a => a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  $("#perwrap").hidden = !PERIOD_TABS.has(tab);
+  document.body.className = "t-" + tab;
+  hideTip();
+  // графиките се мерят по ширината на видимия раздел
+  if (tab === "sega") { renderWeek(); renderSummary(); }
+  if (tab === "statistika") { renderPromise(); renderCal(); renderHour(); renderWd(); }
+  if (tab === "karta" && map) {
+    map.invalidateSize();
+    if (!mapShown) { mapShown = true; fitMain(); }
+  }
+  if (scroll !== false) window.scrollTo({top: Math.min(scrollY, $(".tabs").offsetTop), behavior: "instant" in document.documentElement.style ? "instant" : "auto"});
+}
+function initTabs() {
+  addEventListener("hashchange", () => go(location.hash.slice(1)));
+  go(location.hash.slice(1) || "sega", false);
+  $("#lfilter").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    $("#lfilter").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    listFilter = b.dataset.f; listShown = 12; renderList();
+  });
+  // тема: автоматично → светла → тъмна
+  const tb = $("#themebtn"), names = {"": "автоматично", light: "светла", dark: "тъмна"}, ic = {"": "auto", light: "sun", dark: "moon"};
+  const show = () => { const t = document.documentElement.dataset.theme || ""; tb.innerHTML = icon(ic[t]); tb.title = "Тема: " + names[t]; };
+  tb.onclick = () => {
+    const t = document.documentElement.dataset.theme || "", nx = t === "" ? "light" : t === "light" ? "dark" : "";
+    if (nx) document.documentElement.dataset.theme = nx; else delete document.documentElement.dataset.theme;
+    try { nx ? localStorage.setItem("archar-theme", nx) : localStorage.removeItem("archar-theme"); } catch (_) {}
+    show(); renderAll();
+  };
+  show();
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+function renderSummary() {
+  const since = new Date(NOW - 30 * DAY), L = MAIN.filter(i => i.e > since);
+  const hrs = L.reduce((s, i) => s + Math.max(0, (i.e - (i.b > since ? i.b : since)) / H), 0), last = MAIN[MAIN.length - 1];
+  const u = L.filter(i => !i.planned).length;
+  $("#c-sum .body").innerHTML = `<div class="mini" style="grid-template-columns:repeat(3,1fr)">
+    <div><b class="num">${L.length}</b><span>прекъсвания (${u} ${u === 1 ? "авария" : "аварии"})</span></div>
+    <div><b class="num">${fHs(hrs)} ч</b><span>без ток</span></div>
+    <div><b class="num">${last ? fD(last.b) : "—"}</b><span>последно${last ? " · " + fH(last.h) : ""}</span></div></div>`;
+}
+
 function renderAll() {
-  renderAddr(); renderKpis(); renderNorms(); renderPlanned(); renderMap(); renderWeek(); renderPromise(); renderCal();
+  renderAddr(); renderSummary(); renderKpis(); renderNorms(); renderPlanned(); renderMap(); renderWeek(); renderPromise(); renderCal();
   renderHour(); renderWd(); renderCompare($("#cmpmode [aria-pressed=true]").dataset.m); renderList();
 }
 
@@ -509,8 +677,9 @@ function renderAddr() {
 }
 function focusTp(c) {
   const ly = tpLayers[c]; if (!ly) return;
+  if (curTab !== "karta") location.hash = "karta";
   if (mapMode !== "now") $("#mapmode [data-m=now]").click();
-  $("#map").scrollIntoView({behavior: "smooth", block: "center"});
+  setTimeout(() => $("#map").scrollIntoView({behavior: "smooth", block: "center"}), 50);
   const b = ly.getBounds ? ly.getBounds() : L2(ly.getLatLng());
   setTimeout(() => { map.flyToBounds(b, {maxZoom: 16, duration: .6}); setTimeout(() => ly.openPopup(), 700); }, 350);
 }
@@ -628,7 +797,16 @@ function initMap() {
   const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
     {maxZoom: 19, attribution: "Сателит &copy; Esri"});
   osm.addTo(map);
-  L.control.layers({"Карта": osm, "Сателит": sat}, null, {position: "topright"}).addTo(map);
+  // електромери (точки от ЕРМ) — отделен слой, рисуван на canvas за бързина
+  const meterLayer = L.layerGroup(), cv = L.canvas({padding: .3});
+  for (const [c, pl] of Object.entries(D.points || {}))
+    for (const [a, b] of pl) {
+      const dot = L.circleMarker([a, b], {renderer: cv, radius: 2.6, weight: .6, color: css("--surface"), fillOpacity: .95, interactive: false});
+      dot._tp = c; meterDots.push(dot); meterLayer.addLayer(dot);
+    }
+  const overlays = {};
+  if (meterDots.length) { overlays[`Електромери (${meterDots.length})`] = meterLayer; meterLayer.addTo(map); }
+  L.control.layers({"Карта": osm, "Сателит": sat}, overlays, {position: "topright"}).addTo(map);
   // контур на селото (от OpenStreetMap — жилищни зони и улици)
   if (D.outline && D.outline.length) {
     map.createPane("outline"); map.getPane("outline").style.zIndex = 350;
@@ -640,7 +818,8 @@ function initMap() {
   const bounds = [];
   for (const [ceo, t] of Object.entries(D.tps)) {
     let layer;
-    if (t.hull && t.hull.length >= 3) layer = L.polygon(t.hull, {weight: 1.5, fillOpacity: .55});
+    if (t.zone && t.zone.length) layer = L.polygon(t.zone.map(r => [r]), {weight: 1.5, fillOpacity: .55});
+    else if (t.hull && t.hull.length >= 3) layer = L.polygon(t.hull, {weight: 1.5, fillOpacity: .55});
     else if (t.lat != null) layer = L.circleMarker([t.lat, t.lon], {radius: 9, weight: 2, fillOpacity: .85});
     else continue;
     layer.addTo(map);
@@ -654,8 +833,8 @@ function initMap() {
       if (t.hull && t.hull.length >= 3) bounds.push(...t.hull); else bounds.push([t.lat, t.lon]);
     }
   }
-  if (bounds.length) map.fitBounds(bounds, {padding: [20, 20]});
-  else map.setView([43.81, 22.91], 13);
+  mainBounds = bounds;
+  fitMain();
   // номерата се виждат постоянно само при увеличение, иначе се застъпват
   let shown = null;
   const labels = () => {
@@ -700,7 +879,9 @@ function renderMap() {
     else fill = seqColor(s[key], max);
     layer.setStyle({fillColor: fill, color: mapMode === "now" ? fill : line, weight: mapMode === "now" ? 1.5 : 1.5,
                     fillOpacity: mapMode === "now" ? (s.now ? .6 : .28) : .8});
+    layer._fill = fill;
   }
+  for (const d of meterDots) { const ly = tpLayers[d._tp]; d.setStyle({fillColor: ly && ly._fill ? (mapMode === "now" ? ly._fill : css("--ink-2")) : css("--ink-3")}); }
   const lg = $("#maplegend");
   if (mapMode === "now") {
     lg.innerHTML = `<span class="chip live">${icon("zapoff")} Без ток</span><span class="chip good">${icon("zap")} Има ток</span>
@@ -725,6 +906,11 @@ function renderMap() {
   });
 }
 const L2 = ll => L.latLngBounds([ll, ll]);
+let mainBounds = [];
+function fitMain() {
+  if (mainBounds.length) map.fitBounds(mainBounds, {padding: [20, 20]});
+  else map.setView([43.81, 22.91], 13);
+}
 
 /* ---------------- последните 7 дни ---------------- */
 function renderWeek() {
@@ -897,9 +1083,10 @@ function renderCompare(m = "n") {
 }
 
 /* ---------------- списък ---------------- */
-let listShown = 12;
+let listShown = 12, listFilter = "all";
 function renderList() {
-  const body = $("#c-list .body"), L = inPeriod(MAIN).slice().reverse();
+  const F = {all: () => true, u: i => !i.planned, p: i => i.planned, long: i => i.h > 8};
+  const body = $("#c-list .body"), L = inPeriod(MAIN).filter(F[listFilter]).slice().reverse();
   if (!L.length) { body.innerHTML = `<div class="empty">Няма прекъсвания в избрания период.</div>`; return; }
   const item = i => {
     const s = scope(i), w = i.w;
@@ -931,7 +1118,7 @@ function renderFoot() {
     <li>Улици и номера по трафопости: справката на ЕРМ Запад, обновява се веднъж седмично. Някои адреси ЕРМ посочва при повече от един трафопост.</li>
     <li>Карта, контур на селото и улици: © сътрудници на OpenStreetMap (ODbL); сателит: Esri. Генерирано: ${fDT(NOW)}.</li></ul>`;
 }
-addEventListener("resize", (() => { let t; return () => { clearTimeout(t); t = setTimeout(() => D && (renderWeek(), renderPromise(), renderCal(), renderHour(), renderWd()), 200); }; })());
+addEventListener("resize", (() => { let t; return () => { clearTimeout(t); t = setTimeout(() => D && go(curTab, false), 200); }; })());
 </script>
 </body>
 </html>

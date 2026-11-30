@@ -1,0 +1,16 @@
+{
+  "name": "Ток в Арчар — прекъсвания и статистика",
+  "short_name": "Ток Арчар",
+  "description": "Има ли ток в Арчар, кога спира и колко дълго — по данни на ЕРМ Запад.",
+  "lang": "bg",
+  "start_url": "./#sega",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f4f0",
+  "theme_color": "#f5a524",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
