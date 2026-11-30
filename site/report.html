@@ -76,6 +76,16 @@ const title = s => s.toLowerCase().replace(/(^|[\s,.-])(\S)/g, (m, a, b) => a + 
 const MON = ["януари","февруари","март","април","май","юни","юли","август","септември","октомври","ноември","декември"];
 const penaltyLv = i => (i.ongoing || i.h <= 24) ? 0 : 30 + (i.h > 36 ? 20 * Math.ceil((i.h - 36) / 12) : 0);
 const eur = lv => (lv / BGN).toFixed(2).replace(".", ",");
+function noticeCheck(i) {
+  if (!i.planned || !D.planned_since) return null;
+  if (i.b < new Date(+P(D.planned_since) + 2 * DAY)) return null;
+  const p = (D.planned || []).map(x => ({...x, b: P(x.b), seen: P(x.seen)}))
+    .find(x => x.city.toUpperCase().includes(D.city.toUpperCase()) && Math.abs(x.b - i.b) <= 3 * H);
+  if (!p) return {missing: true};
+  if (!p.seen) return null;
+  const h = (p.b - p.seen) / H;
+  return {hours: h, late: h < 42};
+}
 const OU_URL = "https://ermzapad.bg/bg/zakonova-ramka/obshi-usloviya/za-dogovori-za-izpolzvane-na-elektrorazpredelitelnata-mrezha/";
 let D, NOW, MAIN, TPS;
 
@@ -125,10 +135,13 @@ function render() {
     if (i.h > 24) flags.push(`над 24 ч: ${penaltyLv(i)} лв.`);
     else if (!i.planned && i.h > 8) flags.push("над 8 ч");
     if (i.delay != null && i.delay > 15) flags.push(`+${fH(i.delay / 60)}`);
+    const nc = noticeCheck(i);
+    if (nc && nc.missing) flags.push("не е в графика");
+    else if (nc && nc.late) flags.push(`обявено ~${Math.round(nc.hours)} ч по-рано`);
     const w = i.w ? (i.w.bad ? `${i.w.storm ? "гръмотевици" : i.w.snow ? "сняг" : i.w.gust >= D.thresholds.gust ? "вятър " + i.w.gust + " км/ч" : "валеж " + i.w.rain + " мм"}` : "спокойно") : "—";
     return `<tr><td class="n">${k + 1}</td><td style="white-space:nowrap">${fD(i.b)}</td><td class="n">${fT(i.b)}</td><td class="n">${i.ongoing ? "продължава" : fT(i.e) + (iso(i.e) !== iso(i.b) ? " (" + fD(i.e).slice(0, 5) + ")" : "")}</td>
       <td class="n">${fH(i.h)}</td><td style="white-space:nowrap"><span class="sw" style="background:${i.planned ? "var(--plan)" : "var(--unpl)"}"></span>${i.planned ? "планирано" : "авария"}</td>
-      <td class="n">${i.tps.length}/${nTp}</td><td>${i.planned ? "—" : w}</td><td class="${i.h > 24 || (!i.planned && i.h > 8) ? "flag" : "note2"}">${flags.join(" · ")}</td></tr>`;
+      <td class="n">${i.tps.length}/${nTp}</td><td>${i.planned ? "—" : w}</td><td class="${i.h > 24 || (!i.planned && i.h > 8) || (noticeCheck(i) && (noticeCheck(i).late || noticeCheck(i).missing)) ? "flag" : "note2"}">${flags.join(" · ")}</td></tr>`;
   }).join("");
 
   const today = fD(new Date());
@@ -151,6 +164,7 @@ function render() {
     <tr><td>Непланирани при спокойно време*</td><td>${uw.length ? `${calm} от ${uw.length}` : "—"}</td></tr>
     <tr><td>Непланирани над 8 часа</td><td>${over8.length}</td></tr>
     <tr><td>Над 24 часа</td><td>${over24.length}</td></tr>
+    <tr><td>Планирани без 48 ч предизвестие</td><td>${(() => { const n = all.map(noticeCheck).filter(Boolean); return n.length ? n.filter(x => x.late || x.missing).length + " от " + n.length : "—"; })()}</td></tr>
     <tr><td>Ориентировъчна неустойка на клиент**</td><td>${pen} лв. (${eur(pen)} €)</td></tr>
     <tr><td>Средно прекъсвания на 30 дни</td><td>${(all.length / days * 30).toFixed(1).replace(".", ",")}</td></tr>
   </table></div>

@@ -195,11 +195,18 @@ def main():
             tps[c] = {**tps[c], "streets": names}
     village = read_json(os.path.join(DATA, "village.json"), {})
     addr = read_json(os.path.join(DATA, "tps_addr.json"), {})
+    plan = read_json(os.path.join(DATA, "planned.json"), {})
+    planned_items = [{"city": i["city"], "b": iso(dt(i["begin"])), "e": iso(dt(i["end"])),
+                      "seen": iso(dt(i["seen"])) if i.get("seen") else None}
+                     for i in plan.get("items", []) if dt(i.get("begin")) and dt(i.get("end"))]
     data = {
         "generated": iso(now),
         "outline": village.get("outline"),
         "addr": {c: v.get("streets", {}) for c, v in addr.get("tps", {}).items()},
         "addr_updated": addr.get("updated"),
+        "planned": planned_items,
+        "planned_since": iso(dt(plan.get("since"))) if plan.get("since") else None,
+        "planned_checked": iso(dt(plan.get("checked"))) if plan.get("checked") else None,
         "city": CITY, "obstina": OBSTINA_NAME,
         "first_check": iso(dt(runs[0]["checked_at"])) if runs else None,
         "last_check": {"at": iso(dt(last["checked_at"])), "status": last["status"]} if last else None,
