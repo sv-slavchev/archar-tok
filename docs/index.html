@@ -185,6 +185,16 @@ h1{font-size:clamp(26px,5vw,38px);line-height:1.08;margin:12px 0 4px;font-weight
 .leaflet-tooltip.tpl:before{display:none}
 .leaflet-tooltip{background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:var(--shadow);font-weight:700;font-size:12px;padding:3px 7px}
 .leaflet-control-layers,.leaflet-bar a{background:var(--surface)!important;color:var(--ink)!important;border-color:var(--line)!important}
+#dayctl{margin-bottom:12px;display:grid;gap:8px}
+#dayctl .dayrow{display:flex;align-items:center;gap:10px}
+#dayctl .daylbl{flex:1;display:flex;flex-direction:column;line-height:1.25}
+#dayctl .daylbl b{font-size:16px}
+#dayctl .rng{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;font-size:12.5px;font-weight:700;color:var(--ink-3)}
+#dayctl .rng b{min-width:62px;text-align:right;color:var(--ink)}
+#dayctl input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+.daylist{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px;font-size:13.5px}
+.daylist li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.daylist li:hover{background:var(--surface-2)}
 .legend{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:12px;font-size:12.5px;color:var(--ink-2)}
 .legend .ramp{display:flex;align-items:center;gap:6px}
 .legend .ramp i{width:22px;height:10px;border-radius:3px;display:inline-block}
@@ -224,6 +234,8 @@ h1{font-size:clamp(26px,5vw,38px);line-height:1.08;margin:12px 0 4px;font-weight
 @media(max-width:520px){.item{grid-template-columns:auto 1fr}.item .dur{grid-column:2;text-align:left}.item .dur small{display:inline;margin-left:6px}}
 
 .cmp{display:grid;gap:8px}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:760px){.cols2{grid-template-columns:1fr}}
 .cmp .row{display:grid;grid-template-columns:130px 1fr 74px;gap:10px;align-items:center;font-size:13.5px}
 .cmp .row.me{font-weight:800}
 .cmp .track{background:var(--surface-2);border-radius:5px;height:12px;overflow:hidden}
@@ -401,7 +413,7 @@ function init(data) {
     periodDays = +b.dataset.d; renderAll();
   });
   initPlanned(); renderUpcoming();
-  buildLayout(); buildAddr(); initMap(); renderAll(); renderFoot(); initTabs();
+  buildLayout(); buildAddr(); initMap(); initDayCtl(); renderAll(); renderFoot(); initTabs();
   $("#nav a[data-tab=sega]").classList.toggle("alert", MAIN.some(i => i.ongoing));
 }
 
@@ -473,7 +485,7 @@ function buildLayout() {
     ${head("Карта на трафопостовете", "Зоните на захранване в селото и как са засегнати за избрания период")}
     <div class="grid">
       ${card("c-map", "map", "Зони по трафопости",
-        `<div class="seg" id="mapmode"><button data-m="now" aria-pressed="true">Сега</button><button data-m="count">Брой</button><button data-m="hours">Часове</button></div>`)}
+        `<div class="seg" id="mapmode"><button data-m="now" aria-pressed="true">Сега</button><button data-m="count">Брой</button><button data-m="hours">Часове</button><button data-m="day">По дни</button></div>`)}
     </div>
   </section>
 
@@ -481,6 +493,7 @@ function buildLayout() {
     ${head("Статистика", "Колко често, кога и колко дълго спира токът")}
     <div class="kpis" id="kpis"></div>
     <div class="grid">
+      ${card("c-hist", "clock", "Назад във времето", "")}
       ${card("c-cal", "cal", "Календар", "")}
       ${card("c-hour", "hour", "В кой час спира токът", "", "c6")}
       ${card("c-wd", "bars", "По дни от седмицата", "", "c6")}
@@ -509,7 +522,14 @@ function buildLayout() {
       <section class="card" id="c-about"><div class="hd"><h3><span class="ic">${icon("alert")}</span>За данните</h3></div><div class="body" id="foot"></div></section>
     </div>
   </section>`;
-  $("#c-map .body").innerHTML = `<div id="map"></div><div class="legend" id="maplegend"></div><ul class="toplist" id="toplist"></ul>
+  $("#c-map .body").innerHTML = `<div id="dayctl" hidden>
+      <div class="dayrow"><button class="iconbtn" id="dprev" aria-label="Предишен ден">‹</button>
+        <div class="daylbl"><b id="dlabel">—</b><span id="dsub" class="muted small"></span></div>
+        <button class="iconbtn" id="dnext" aria-label="Следващ ден">›</button>
+        <button class="btn ghost" id="dplay" type="button" style="padding:8px 12px">▶ Пусни</button></div>
+      <label class="rng"><span>Ден</span><input type="range" id="dayr" min="0" max="0" value="0"></label>
+      <label class="rng"><span>Час</span><input type="range" id="timer" min="0" max="96" value="96" step="1"><b id="tlabel" class="num">цял ден</b></label>
+    </div><div id="map"></div><div class="legend" id="maplegend"></div><ul class="toplist" id="toplist"></ul>
     <p class="note">Зоните са очертани по местата на електромерите, които ЕРМ свързва с всеки трафопост (точките се натрупват при всяко прекъсване); пунктирът е контурът на селото. Номерата на картата са на трафопостовете; натиснете зона за подробности.</p>`;
   $("#mapmode").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
@@ -580,7 +600,7 @@ function renderSummary() {
 }
 
 function renderAll() {
-  renderAddr(); renderSummary(); renderKpis(); renderNorms(); renderPlanned(); renderMap(); renderWeek(); renderPromise(); renderCal();
+  renderAddr(); renderSummary(); renderKpis(); renderNorms(); renderPlanned(); renderHistory(); renderMap(); renderWeek(); renderPromise(); renderCal();
   renderHour(); renderWd(); renderCompare($("#cmpmode [aria-pressed=true]").dataset.m); renderList();
 }
 
@@ -771,6 +791,31 @@ function renderNorms() {
     <p class="note">Източник: <a href="${OU_URL}" target="_blank" rel="noopener">Общи условия на договорите за използване на електроразпределителната мрежа на ЕРМ Запад</a> (Решение ОУ-2/04.06.2021 на КЕВР). Сумите в ОУ са в лева; в евро — по фиксирания курс 1,95583. Това е ориентир, а не правна консултация. Общите условия не определят максимален брой прекъсвания за един клиент годишно.</p></details>`;
 }
 
+/* ---------------- исторически данни (Б. Юруков, зима 2022/23) ---------------- */
+function renderHistory() {
+  const body = $("#c-hist .body"), H0 = (D.history || [])[0];
+  if (!H0) { $("#c-hist").style.display = "none"; return; }
+  const mine = MAIN_TPS.map(c => H0.tps[c]).filter(Boolean);
+  if (!mine.length) { $("#c-hist").style.display = "none"; return; }
+  const med = a => { a = [...a].sort((x, y) => x - y); return a[Math.floor(a.length / 2)]; };
+  const hc = med(mine.map(x => x[0])), hm = med(mine.map(x => x[1]));
+  // сега: среден трафопост в селото, приведено към същите 81 дни
+  const since = D.first_check ? P(D.first_check) : NOW, days = Math.max(1, (NOW - since) / DAY);
+  const perTp = MAIN_TPS.filter(c => H0.tps[c]).map(c => { const L = ALL.filter(i => i.tps.includes(c) && i.b >= since); return [L.length, L.reduce((s, i) => s + i.h * 60, 0)]; });
+  const nc = med(perTp.map(x => x[0])) * H0.days / days, nm = med(perTp.map(x => x[1])) * H0.days / days;
+  const B = H0.benchmarks, R = H0.archar_rank;
+  const enough = days >= 30;    // по-кратък период, приведен към 81 дни, подвежда
+  const rows = [[`${title(D.city)} — зима 2022/23`, hc, hm, true], ...(enough ? [[`${title(D.city)} — сега*`, nc, nm, true]] : []),
+    [B.vidin.label + " (медиана)", B.vidin.median_count, B.vidin.median_min], [B.west_bg.label + " (медиана)", B.west_bg.median_count, B.west_bg.median_min],
+    [B.sofia.label + " (средно)", B.sofia.avg_count, B.sofia.avg_min]];
+  const mxc = Math.max(...rows.map(r => r[1])), mxm = Math.max(...rows.map(r => r[2]));
+  const bar = (v, mx, me, txt) => `<span class="track"><span class="fill" style="display:block;width:${Math.max(2, v / mx * 100)}%;${me ? "background:var(--accent);opacity:1" : ""}"></span></span><span class="val num">${txt}</span>`;
+  body.innerHTML = `<p style="margin:0 0 12px;color:var(--ink-2)">През зимата на 2022/23 (${H0.days} дни) типичният трафопост в ${esc(title(D.city))} е спирал <b>${hc} пъти</b> за общо <b>${fH(hm / 60)}</b> — по-често от <b>${String(R.west_bg_count_pct).replace(".", ",")}%</b> от трафопостовете в Западна България с поне едно прекъсване (медианата там е ${B.west_bg.median_count} пъти и ${fH(B.west_bg.median_min / 60)}).</p>
+    <div class="cols2"><div><div class="muted small" style="font-weight:700;margin-bottom:6px">ПРЕКЪСВАНИЯ ЗА ${H0.days} ДНИ</div><div class="cmp">${rows.map(r => `<div class="row ${r[3] ? "me" : ""}"><span>${esc(r[0])}</span>${bar(r[1], mxc, r[3], (Math.round(r[1] * 10) / 10).toString().replace(".", ","))}</div>`).join("")}</div></div>
+    <div><div class="muted small" style="font-weight:700;margin-bottom:6px">ЧАСОВЕ БЕЗ ТОК ЗА ${H0.days} ДНИ</div><div class="cmp">${rows.map(r => `<div class="row ${r[3] ? "me" : ""}"><span>${esc(r[0])}</span>${bar(r[2], mxm, r[3], fHs(r[2] / 60) + " ч")}</div>`).join("")}</div></div></div>
+    <p class="note">Източник за 2022/23: <a href="${esc(H0.source_url)}" target="_blank" rel="noopener">Боян Юруков</a>, публични данни на ЧЕЗ/Електрохолд за ${H0.from.split("-").reverse().join(".")}–${H0.to.split("-").reverse().join(".")}; броени са трафопостове с поне едно прекъсване от 5+ мин. ${enough ? `* „Сега“ е от началото на нашето наблюдение (≈ ${Math.round(days)} дни), приведено към ${H0.days} дни.` : `Сравнението с текущия период ще се появи след 30 дни наблюдение (сега са ${Math.round(days)}).`}</p>`;
+}
+
 /* ---------------- KPI ---------------- */
 function renderKpis() {
   const L = inPeriod(MAIN), u = L.filter(i => !i.planned), p = L.filter(i => i.planned);
@@ -865,8 +910,77 @@ function seqColor(v, max) {
   const k = Math.min(5, Math.max(1, Math.ceil(v / max * 5)));
   return css(`--s${k}`);
 }
+/* ---- карта по дни (плъзгач) ---- */
+let dayIdx = null, tq = 96, playT = null, DAY0 = null, NDAYS = 0;
+function initDayCtl() {
+  const firstInc = ALL.length ? startOfDay(ALL[0].b) : startOfDay(NOW);
+  const first = D.first_check ? startOfDay(P(D.first_check)) : firstInc;
+  DAY0 = firstInc < first ? firstInc : first;
+  NDAYS = Math.round((startOfDay(NOW) - DAY0) / DAY);
+  const r = $("#dayr"); r.max = NDAYS;
+  // по подразбиране — последният ден с прекъсване в селото
+  const lastInc = MAIN.length ? startOfDay(MAIN[MAIN.length - 1].b) : startOfDay(NOW);
+  dayIdx = Math.round((lastInc - DAY0) / DAY); r.value = dayIdx;
+  r.oninput = () => { dayIdx = +r.value; renderMap(); };
+  $("#timer").oninput = e => { tq = +e.target.value; renderMap(); };
+  $("#dprev").onclick = () => { stopPlay(); dayIdx = Math.max(0, dayIdx - 1); r.value = dayIdx; renderMap(); };
+  $("#dnext").onclick = () => { stopPlay(); dayIdx = Math.min(NDAYS, dayIdx + 1); r.value = dayIdx; renderMap(); };
+  $("#dplay").onclick = () => {
+    if (playT) return stopPlay();
+    if (dayIdx >= NDAYS) dayIdx = 0;
+    $("#dplay").textContent = "❚❚ Пауза";
+    playT = setInterval(() => { dayIdx++; $("#dayr").value = dayIdx; renderMap(); if (dayIdx >= NDAYS) stopPlay(); }, 700);
+  };
+}
+function stopPlay() { clearInterval(playT); playT = null; const b = $("#dplay"); if (b) b.textContent = "▶ Пусни"; }
+const dayAt = k => new Date(DAY0.getFullYear(), DAY0.getMonth(), DAY0.getDate() + k);   // календарно, без проблеми с лятното часово време
+function dayState() {
+  const day = dayAt(dayIdx), next = dayAt(dayIdx + 1);
+  const moment = tq < 96 ? new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, tq * 15) : null;
+  const list = ALL.filter(i => i.b < next && i.e > day);
+  const per = {};
+  for (const i of list) for (const c of i.tps) {
+    const h = Math.max(0, (Math.min(+next, +i.e) - Math.max(+day, +i.b)) / H);
+    const o = (per[c] ||= {h: 0, now: false}); o.h += h;
+    if (moment && i.b <= moment && i.e > moment) o.now = true;
+  }
+  return {day, moment, list, per};
+}
+const DAYCOL = h => !h ? css("--s0") : css(`--s${h < 1 ? 1 : h < 3 ? 2 : h < 6 ? 3 : h < 10 ? 4 : 5}`);
+function renderDay() {
+  const st = dayState(), line = css("--surface");
+  for (const [ceo, layer] of Object.entries(tpLayers)) {
+    const o = st.per[ceo];
+    let fill;
+    if (st.moment) fill = o && o.now ? css("--bad") : css("--ok");
+    else fill = DAYCOL(o ? o.h : 0);
+    layer.setStyle({fillColor: fill, color: st.moment ? fill : line, weight: 1.5, fillOpacity: st.moment ? (o && o.now ? .65 : .25) : .82});
+    layer._fill = fill;
+  }
+  for (const d of meterDots) { const ly = tpLayers[d._tp]; d.setStyle({fillColor: ly && ly._fill ? ly._fill : css("--ink-3")}); }
+  const main = st.list.filter(i => i.main), d = st.day;
+  $("#dlabel").textContent = `${WDL[d.getDay()][0].toUpperCase() + WDL[d.getDay()].slice(1)}, ${fDY(d)}`;
+  $("#dsub").textContent = main.length ? `${main.length} прекъсван${main.length === 1 ? "е" : "ия"} в ${title(D.city)}` : `без прекъсвания в ${title(D.city)}`;
+  $("#tlabel").textContent = st.moment ? fT(st.moment) : "цял ден";
+  $("#maplegend").innerHTML = st.moment
+    ? `<span class="chip live">${icon("zapoff")} Без ток в ${fT(st.moment)}</span><span class="chip good">${icon("zap")} Има ток</span>`
+    : `<span class="muted">Часове без ток този ден:</span><span class="ramp"><i style="background:var(--s0)"></i>0</span><span class="ramp"><i style="background:var(--s1)"></i>&lt;1</span><span class="ramp"><i style="background:var(--s2)"></i>1–3</span><span class="ramp"><i style="background:var(--s3)"></i>3–6</span><span class="ramp"><i style="background:var(--s4)"></i>6–10</span><span class="ramp"><i style="background:var(--s5)"></i>10+</span>`;
+  const items = st.list.slice().sort((a, b) => b.main - a.main || a.b - b.b);
+  $("#toplist").outerHTML = `<ul class="daylist" id="toplist">${items.length ? items.map((i, k) => `<li data-k="${k}"><i class="sw ${i.planned ? "p" : "u"}"></i><b>${fT(i.b)}–${i.ongoing ? "…" : fT(i.e)}</b>
+      <span>${esc(short(i.city))}${i.main ? ` · ${scope(i).whole ? "цялото село" : i.tps.length + " ТП"}` : ""}</span><span class="muted">${fH(i.h)}${i.ch && i.ch.length ? ` · краят сменян ${i.ch.length}×` : ""}</span></li>`).join("")
+    : `<li style="cursor:default" class="muted">Няма записани прекъсвания в общината този ден.</li>`}</ul>`;
+  $("#toplist").querySelectorAll("li[data-k]").forEach(li => li.onclick = () => {
+    const i = items[+li.dataset.k]; const mins = (i.b - st.day) / 6e4;
+    tq = Math.max(0, Math.min(95, Math.floor(mins / 15) + 1)); $("#timer").value = tq; renderMap();
+  });
+}
+
 function renderMap() {
   if (!map) return;
+  $("#dayctl").hidden = mapMode !== "day";
+  if (mapMode !== "day") stopPlay();
+  if (mapMode === "day") return renderDay();
+  if ($("#toplist").classList.contains("daylist")) $("#toplist").outerHTML = `<ul class="toplist" id="toplist"></ul>`;
   const L = inPeriod(ALL);
   const stats = Object.fromEntries(Object.keys(tpLayers).map(c => [c, tpStats(c, L)]));
   const key = mapMode === "hours" ? "h" : "n";
@@ -1094,16 +1208,19 @@ function renderList() {
       : `<span class="chip">${icon("sun")} спокойно време</span>`;
     const nc = noticeCheck(i);
     const ncChip = nc ? (nc.missing ? `<span class="chip bad">не е в графика на ЕРМ</span>` : nc.late ? `<span class="chip bad">обявено ~${Math.round(nc.hours)} ч предварително</span>` : `<span class="chip good">обявено ~${Math.round(nc.hours)} ч предварително</span>`) : "";
+    const later = (i.ch || []).filter((c, k, a) => P(c[1]) > (k ? P(a[k - 1][1]) : i.exp0 || P(c[1])));
+    const chChip = i.ch && i.ch.length ? `<span class="chip ${later.length ? "bad" : ""}" data-tip="${esc("<b>Промени в обявения край</b><br>" + (i.exp0 ? "първо: " + fT(i.exp0) + "<br>" : "") + i.ch.map(c => fT(P(c[0])) + " → " + fT(P(c[1]))).join("<br>"))}">краят сменян ${i.ch.length}×</span>` : "";
     const pl = penaltyLv(i) ? `<span class="chip live">над 24 ч · неустойка ${penaltyLv(i)} лв.</span>` : (!i.planned && i.h > 8 ? `<span class="chip bad">над 8 ч</span>` : "");
     const dl = i.delay != null && Math.abs(i.delay) > 10 ? `<span class="chip ${i.delay > 0 ? "bad" : ""}">${i.delay > 0 ? "+" + fH(i.delay / 60) + " след обявеното" : fH(-i.delay / 60) + " по-рано"}</span>` : "";
     return `<div class="item"><div class="ico ${i.planned ? "p" : "u"}">${icon(i.planned ? "cal" : "zapoff")}</div>
       <div><div class="t">${WDL[i.b.getDay()][0].toUpperCase() + WDL[i.b.getDay()].slice(1)}, ${fDY(i.b)} · ${fT(i.b)}–${i.ongoing ? "…" : fT(i.e)}</div>
       <div class="m">${i.ongoing ? `<span class="chip live">${icon("zapoff")} продължава</span>` : ""}<span class="chip"><i class="sw ${i.planned ? "p" : "u"}"></i>${i.planned ? "планирано" : "непланирано"}</span>
-      <span class="chip">${icon("home")} ${s.whole ? "цялото село" : `${s.k} от ${s.n} ТП`}</span>${wc}${pl}${ncChip}${dl}</div></div>
+      <span class="chip">${icon("home")} ${s.whole ? "цялото село" : `${s.k} от ${s.n} ТП`}</span>${wc}${pl}${ncChip}${chChip}${dl}</div></div>
       <div class="dur num">${fH(i.h)}<small>${i.ongoing ? "досега" : "без ток"}</small></div></div>`;
   };
   body.innerHTML = `<div class="inc">${L.slice(0, listShown).map(item).join("")}</div>${L.length > listShown ? `<button class="more" id="more">Покажи още (${L.length - listShown})</button>` : ""}`;
   const mb = $("#more"); if (mb) mb.onclick = () => { listShown += 20; renderList(); };
+  bindTips(body);
 }
 
 /* ---------------- бележки ---------------- */

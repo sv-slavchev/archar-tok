@@ -135,6 +135,7 @@ function render() {
     if (i.h > 24) flags.push(`над 24 ч: ${penaltyLv(i)} лв.`);
     else if (!i.planned && i.h > 8) flags.push("над 8 ч");
     if (i.delay != null && i.delay > 15) flags.push(`+${fH(i.delay / 60)}`);
+    if (i.ch && i.ch.length) flags.push(`краят сменян ${i.ch.length}×`);
     const nc = noticeCheck(i);
     if (nc && nc.missing) flags.push("не е в графика");
     else if (nc && nc.late) flags.push(`обявено ~${Math.round(nc.hours)} ч по-рано`);
@@ -174,6 +175,20 @@ function render() {
   <h2>2. Списък на прекъсванията${incl !== "all" ? ` (${incl === "u" ? "само непланирани" : "само над 8 ч / 24 ч"})` : ""}</h2>
   ${L.length ? `<table><tr><th class="n">№</th><th>Дата</th><th class="n">Начало</th><th class="n">Край***</th><th class="n">Продълж.</th><th>Вид</th><th class="n">ТП</th><th>Време*</th><th>Бележка****</th></tr>${rows}</table>`
     : `<p class="empty">Няма прекъсвания в избрания период.</p>`}
+
+  ${(() => {
+    const H0 = (D.history || [])[0]; if (!H0) return "";
+    const mine = TPS.map(c => H0.tps[c]).filter(Boolean); if (!mine.length) return "";
+    const med = a => { a = [...a].sort((x, y) => x - y); return a[Math.floor(a.length / 2)]; };
+    const hc = med(mine.map(x => x[0])), hm = med(mine.map(x => x[1])), B = H0.benchmarks;
+    const k = H0.days / days;
+    return `<h2>Сравнение с предходен период</h2><table><tr><th>Период / район</th><th class="n">Прекъсвания за ${H0.days} дни</th><th class="n">Без ток за ${H0.days} дни</th></tr>
+      <tr><td><b>с. ${esc(cityName)} — ${esc(H0.label)}</b> (типичен трафопост)</td><td class="n"><b>${hc}</b></td><td class="n"><b>${fH(hm / 60)}</b></td></tr>
+      ${days < 30 ? "" : `<tr><td><b>с. ${esc(cityName)} — избраният период</b> (всички прекъсвания в селото, приведено към ${H0.days} дни)</td><td class="n"><b>${(all.length * k).toFixed(1).replace(".", ",")}</b></td><td class="n"><b>${fH(hrs * k)}</b></td></tr>`}
+      <tr><td>${esc(B.vidin.label)} — медиана, ${esc(H0.label)}</td><td class="n">${B.vidin.median_count}</td><td class="n">${fH(B.vidin.median_min / 60)}</td></tr>
+      <tr><td>${esc(B.west_bg.label)} — медиана, ${esc(H0.label)}</td><td class="n">${B.west_bg.median_count}</td><td class="n">${fH(B.west_bg.median_min / 60)}</td></tr></table>
+      <p class="note">През ${esc(H0.label.toLowerCase())} типичният трафопост в селото е спирал по-често от ${String(H0.archar_rank.west_bg_count_pct).replace(".", ",")}% от трафопостовете в Западна България с поне едно прекъсване. Източник: ${esc(H0.source)} — ${esc(H0.source_url)}</p>`;
+  })()}
 
   <h2>3. Приложими правила</h2>
   <ul class="rules note" style="font-size:10pt;color:var(--ink)">
