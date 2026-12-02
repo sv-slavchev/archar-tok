@@ -185,6 +185,50 @@ h1{font-size:clamp(26px,5vw,38px);line-height:1.08;margin:12px 0 4px;font-weight
 .leaflet-tooltip.tpl:before{display:none}
 .leaflet-tooltip{background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:var(--shadow);font-weight:700;font-size:12px;padding:3px 7px}
 .leaflet-control-layers,.leaflet-bar a{background:var(--surface)!important;color:var(--ink)!important;border-color:var(--line)!important}
+/* подсказки (вместо дългия системен списък) */
+.fld,.mapsearch{position:relative}
+.ac{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:1300;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:6px;max-height:300px;overflow:auto}
+.ac[hidden]{display:none}
+.ac .it{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:9px;cursor:pointer;font-size:14.5px}
+.ac .it small{margin-left:auto;color:var(--ink-3);font-size:12px}
+.ac .it.on,.ac .it:hover{background:var(--surface-2)}
+.ac .it b{color:var(--accent-ink)}
+.ac.grid{display:flex;flex-wrap:wrap;gap:6px;padding:10px}
+.ac.grid .hd{width:100%;font-size:12px;font-weight:700;color:var(--ink-3);margin:0 2px 2px}
+.ac.grid .it{padding:7px 0;min-width:46px;justify-content:center;border:1px solid var(--line);font-weight:700;font-variant-numeric:tabular-nums}
+.ac.grid .it.on,.ac.grid .it:hover{background:var(--accent);border-color:var(--accent);color:#1b1200}
+.clr{all:unset;cursor:pointer;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:19px;line-height:1;color:var(--ink-3);background:var(--surface-2)}
+.clr:hover{color:var(--ink)}
+.clr[hidden]{display:none}
+.fld .clr{position:absolute;right:8px;bottom:9px}
+.fld input{padding-right:44px!important}
+/* панел до картата */
+.mapgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px}
+.mapgrid{align-items:start}
+.mapgrid>*{min-width:0}
+.mapside{height:min(66vh,600px);display:flex;flex-direction:column;min-height:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
+.mapside .sidehd{padding:10px 12px;font-size:12px;font-weight:800;color:var(--ink-3);letter-spacing:.03em;border-bottom:1px solid var(--line)}
+.mapside ul{margin:0;padding:6px;overflow:auto;flex:1}
+.mapside .toplist li{grid-template-columns:1fr 64px;gap:4px 8px;padding:7px 8px}
+.mapside .toplist li .nm{grid-column:1/-1;display:flex;align-items:center;gap:7px;min-width:0}
+.mapside .toplist li .nm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mapside .toplist .st{width:9px;height:9px;border-radius:50%;flex:none}
+.mapside .daylist li{font-size:13px;padding:7px 9px}
+.mapcol #map{height:min(66vh,600px)}
+.leaflet-control.lgd{background:color-mix(in srgb,var(--surface) 92%,transparent);border-radius:10px;padding:6px 8px;box-shadow:var(--shadow);font-size:11.5px;max-width:calc(100vw - 60px)}
+.leaflet-control.lgd .legend{margin:0;gap:4px 8px}
+.leaflet-control.lgd .chip{font-size:11px;padding:1px 6px}
+@media(max-width:640px){.leaflet-control.lgd .legend>.muted{display:none}}
+@media(max-width:900px){
+  .mapgrid{grid-template-columns:1fr}
+  .mapside{border:none;background:none;overflow:visible;height:auto}
+  .mapside .sidehd{border:none;padding:4px 2px}
+  .mapside ul.toplist{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+  .mapside ul.toplist li{display:flex;flex:none;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface)}
+  .mapside ul.toplist li .nm span:last-child,.mapside ul.toplist li .bg{display:none}
+  .mapside ul.toplist li .val{font-weight:800;color:var(--ink)}
+  .mapside ul.daylist{max-height:none}
+}
 .mapsearch{display:flex;align-items:center;gap:8px;margin-bottom:10px;padding:6px 6px 6px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
 .mapsearch:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
 .mapsearch svg{color:var(--ink-3);flex:none}
@@ -481,10 +525,9 @@ function buildLayout() {
     <section class="card" id="c-addr" style="margin-top:14px"><div class="hd"><h3><span class="ic">${icon("home")}</span>Моят адрес</h3>
       <span class="muted small" id="addr-upd"></span></div>
       <form class="addr-form" id="addr-form" autocomplete="off">
-        <div><label for="a-street">Улица</label><input id="a-street" list="dl-streets" placeholder="напр. Васил Левски" enterkeyhint="next"></div>
-        <div><label for="a-num">Номер</label><input id="a-num" list="dl-nums" placeholder="№" inputmode="text" enterkeyhint="go"></div>
+        <div class="fld"><label for="a-street">Улица</label><input id="a-street" placeholder="напр. Васил Левски" enterkeyhint="next" autocomplete="off"><button type="button" class="clr" id="a-clr" aria-label="Изчисти адреса" title="Изчисти">×</button></div>
+        <div class="fld"><label for="a-num">Номер</label><input id="a-num" placeholder="№" inputmode="text" enterkeyhint="go" autocomplete="off"></div>
         <button class="btn" type="submit">${icon("target")} Провери</button>
-        <datalist id="dl-streets"></datalist><datalist id="dl-nums"></datalist>
       </form>
       <div id="addr-out"><p class="hint">Въведете улица и номер, за да видите кой трафопост ви захранва, има ли ток в момента и колко често спира точно при вас. Адресът се запомня само в този браузър.</p></div>
     </section>
@@ -544,10 +587,14 @@ function buildLayout() {
       <label class="rng"><span>Час</span><input type="range" id="timer" min="0" max="96" value="96" step="1"><b id="tlabel" class="num">цял ден</b></label>
     </div>
     <form class="mapsearch" id="mapsearch" autocomplete="off" role="search">
-      ${icon("target")}<input id="ms-q" list="dl-streets" placeholder="Търси улица и номер, напр. Васил Левски 55" aria-label="Търси адрес на картата" enterkeyhint="search">
+      ${icon("target")}<input id="ms-q" placeholder="Търси улица и номер, напр. Васил Левски 55" aria-label="Търси адрес на картата" enterkeyhint="search" autocomplete="off">
+      <button type="button" class="clr" id="ms-clr" aria-label="Изчисти търсенето" title="Изчисти">×</button>
       <button class="btn" type="submit" style="padding:8px 14px">Покажи</button>
-    </form><div id="ms-out"></div><div id="map"></div><div class="legend" id="maplegend"></div><ul class="toplist" id="toplist"></ul>
-    <p class="note">Зоните са очертани по местата на електромерите, които ЕРМ свързва с всеки трафопост (точките се натрупват при всяко прекъсване); пунктирът е контурът на селото. Номерата на картата са на трафопостовете; натиснете зона за подробности.</p>`;
+    </form><div id="ms-out"></div>
+    <div class="mapgrid"><div class="mapcol"><div id="map"></div></div>
+      <aside class="mapside"><div class="sidehd" id="sidehd">Трафопостове</div><ul class="toplist" id="toplist"></ul></aside></div>
+    <div class="legend" id="maplegend"></div>
+    <p class="note">Зоните са очертани по местата на електромерите, които ЕРМ свързва с всеки трафопост (точките се натрупват при всяко прекъсване). Номерата на картата са на трафопостовете; натиснете зона за подробности.</p>`;
   $("#mapmode").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
     $("#mapmode").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b));
@@ -636,15 +683,21 @@ function buildAddr() {
       for (const n of nums) { ((ADDR[s] ||= {})[n] ||= []).includes(c) || ADDR[s][n].push(c); }
   const names = Object.keys(ADDR).sort((a, b) => a.localeCompare(b, "bg"));
   if (!names.length) { $("#c-addr").style.display = "none"; return; }
-  $("#dl-streets").innerHTML = names.map(n => `<option value="${esc(niceStreet(n))}">`).join("");
   if (D.addr_updated) $("#addr-upd").textContent = `${names.length} улици · данни на ЕРМ от ${fDY(P(D.addr_updated))}`;
-  const st = $("#a-street"), nu = $("#a-num");
-  const fillNums = () => {
-    const s = normStreet(st.value), m = ADDR[s];
-    $("#dl-nums").innerHTML = m ? Object.keys(m).sort((a, b) => numVal(a) - numVal(b) || a.localeCompare(b)).map(n => `<option value="${esc(n)}">`).join("") : "";
+  const st = $("#a-street"), nu = $("#a-num"), clr = $("#a-clr");
+  const syncClr = () => { clr.hidden = !(st.value || nu.value); };
+  autocomplete(st, v => ({grid: false, items: streetItems(v)}), it => { st.value = niceStreet(it.value); nu.value = ""; syncClr(); nu.focus(); });
+  autocomplete(nu, v => {
+    const s = normStreet(st.value);
+    return {grid: true, head: ADDR[s] ? `Номера на ${niceStreet(s)}` : "", items: numItems(s, v)};
+  }, it => { nu.value = it.value; syncClr(); $("#addr-form").requestSubmit(); });
+  [st, nu].forEach(x => x.addEventListener("input", syncClr));
+  clr.onclick = () => {
+    st.value = nu.value = ""; addrSel = null; syncClr();
+    try { localStorage.removeItem("archar-addr"); } catch (_) {}
+    $("#addr-out").innerHTML = `<p class="hint">Въведете улица и номер, за да видите кой трафопост ви захранва, има ли ток в момента и колко често спира точно при вас. Адресът се запомня само в този браузър.</p>`;
+    st.focus();
   };
-  st.addEventListener("input", fillNums);
-  st.addEventListener("change", () => { fillNums(); if (ADDR[normStreet(st.value)]) nu.focus(); });
   $("#addr-form").addEventListener("submit", e => {
     e.preventDefault();
     addrSel = {s: normStreet(st.value), n: normNum(nu.value)};
@@ -653,7 +706,8 @@ function buildAddr() {
     renderAddr();
   });
   try { addrSel = JSON.parse(localStorage.getItem("archar-addr") || "null"); } catch (_) { addrSel = null; }
-  if (addrSel && ADDR[addrSel.s]) { st.value = niceStreet(addrSel.s); nu.value = addrSel.n || ""; fillNums(); }
+  if (addrSel && ADDR[addrSel.s]) { st.value = niceStreet(addrSel.s); nu.value = addrSel.n || ""; }
+  syncClr();
 }
 function findAddr(s, n) {
   const m = ADDR[s];
@@ -714,12 +768,68 @@ function renderAddr() {
     </div></div>`;
   out.querySelectorAll("a[data-tp]").forEach(a => a.onclick = () => focusTp(a.dataset.tp));
 }
+/* ---- подсказки: компактен падащ списък (улици) или мрежа от номера ---- */
+const fold = s => (s || "").toLowerCase().replace(/^\s*(ул\.?|улица)\s*/, "").replace(/\s+/g, " ").trim();
+function streetItems(q) {
+  const f = fold(q), names = Object.keys(ADDR);
+  const sc = n => { const x = n.toLowerCase(); return !f ? 2 : x.startsWith(f) ? 0 : x.split(" ").some(w => w.startsWith(f)) ? 1 : x.includes(f) ? 2 : 9; };
+  return names.map(n => [sc(n), n]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1], "bg"))
+    .slice(0, 8).map(([, n]) => ({value: n, label: niceStreet(n), sub: Object.keys(ADDR[n]).length + " адреса"}));
+}
+function numItems(street, q) {
+  const m = ADDR[street]; if (!m) return [];
+  const f = normNum(q);
+  return Object.keys(m).filter(n => !f || n.startsWith(f)).sort((a, b) => numVal(a) - numVal(b) || a.localeCompare(b)).map(n => ({value: n, label: n}));
+}
+function autocomplete(input, getItems, onPick) {
+  const box = document.createElement("div"); box.className = "ac"; box.hidden = true; box.setAttribute("role", "listbox");
+  input.parentElement.appendChild(box);
+  let items = [], sel = -1;
+  const draw = () => {
+    const r = getItems(input.value); items = r.items; sel = -1;
+    box.classList.toggle("grid", r.grid);
+    if (!items.length) { box.hidden = true; return; }
+    box.innerHTML = (r.head ? `<div class="hd">${esc(r.head)}</div>` : "") + items.map((it, k) => `<div class="it" data-k="${k}" role="option">${esc(it.label)}${it.sub ? `<small>${esc(it.sub)}</small>` : ""}</div>`).join("");
+    box.hidden = false;
+  };
+  const mark = () => box.querySelectorAll(".it").forEach((el, k) => el.classList.toggle("on", k === sel));
+  input.addEventListener("input", draw);
+  input.addEventListener("focus", draw);
+  input.addEventListener("keydown", e => {
+    if (box.hidden) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); sel = (sel + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length; mark(); }
+    else if (e.key === "Enter" && sel >= 0) { e.preventDefault(); const it = items[sel]; box.hidden = true; onPick(it); }
+    else if (e.key === "Escape") box.hidden = true;
+  });
+  box.addEventListener("pointerdown", e => { const el = e.target.closest(".it"); if (!el) return; e.preventDefault(); box.hidden = true; onPick(items[+el.dataset.k]); });
+  input.addEventListener("blur", () => setTimeout(() => { box.hidden = true; }, 120));
+  return {open: draw, close: () => { box.hidden = true; }};
+}
+
 /* ---- търсене на адрес на картата ---- */
 let hlLayers = [];
 function clearHl() { hlLayers.forEach(l => { l.setStyle({weight: 1.5}); l.getElement && l.getElement() && l.getElement().classList.remove("hl"); }); hlLayers = []; }
+function msParse(v) {                       // „васил левски 5“ → {street, rest}
+  const up = normStreet(v), names = Object.keys(ADDR).sort((a, b) => b.length - a.length);
+  for (const n of names) if (up.startsWith(n + " ") || up === n) return {street: n, rest: up.slice(n.length).trim()};
+  return null;
+}
 function initMapSearch() {
   const f = $("#mapsearch"); if (!f) return;
   if (!Object.keys(ADDR).length) { f.style.display = "none"; return; }
+  const q = $("#ms-q"), clr = $("#ms-clr");
+  const syncClr = () => { clr.hidden = !q.value; };
+  const ac = autocomplete(q, v => {
+    const p = msParse(v);
+    if (p && (v.endsWith(" ") || p.rest)) return {grid: true, head: `${niceStreet(p.street)} — изберете номер`, items: numItems(p.street, p.rest)};
+    return {grid: false, items: streetItems(v)};
+  }, it => {
+    const p = msParse(q.value);
+    if (/^\d/.test(it.value) && p) { q.value = `${niceStreet(p.street)} ${it.value}`; syncClr(); f.requestSubmit(); }
+    else { q.value = niceStreet(it.value) + " "; syncClr(); q.focus(); ac.open(); }
+  });
+  q.addEventListener("input", syncClr); syncClr();
+  clr.onclick = () => { q.value = ""; syncClr(); clearHl(); $("#ms-out").innerHTML = ""; ac.close(); fitMain(); };
   f.addEventListener("submit", e => {
     e.preventDefault();
     const raw = $("#ms-q").value.trim(); if (!raw) { clearHl(); $("#ms-out").innerHTML = ""; return; }
@@ -742,7 +852,7 @@ function initMapSearch() {
       ${cur.length ? `<span class="chip live">${icon("zapoff")} Без ток от ${fT(cur[0].b)}</span>${expLine(cur[0]).replace('class="exp"', 'class="exp" style="margin:0"')}` : `<span class="chip good">${icon("zap")} Има ток</span>`}</div>
       ${r.note ? `<div class="muted small" style="margin-top:4px">${r.note}</div>` : ""}`;
     $("#ms-out").querySelectorAll("a[data-tp]").forEach(a => a.onclick = ev => { ev.preventDefault(); tpLayers[a.dataset.tp] && tpLayers[a.dataset.tp].openPopup(); });
-    $("#ms-q").blur();
+    $("#ms-q").blur(); ac.close();
   });
 }
 
@@ -915,12 +1025,6 @@ function initMap() {
   const overlays = {};
   if (meterDots.length) { overlays[`Електромери (${meterDots.length})`] = meterLayer; meterLayer.addTo(map); }
   L.control.layers({"Карта": osm, "Сателит": sat}, overlays, {position: "topright"}).addTo(map);
-  // контур на селото (от OpenStreetMap — жилищни зони и улици)
-  if (D.outline && D.outline.length) {
-    map.createPane("outline"); map.getPane("outline").style.zIndex = 350;
-    L.polygon(D.outline, {pane: "outline", interactive: false, color: css("--accent"), weight: 2.5, dashArray: "6 5",
-      fillColor: css("--accent"), fillOpacity: .07}).addTo(map);
-  }
   map.on("click", () => map.scrollWheelZoom.enable());
 
   const bounds = [];
@@ -943,6 +1047,9 @@ function initMap() {
   }
   mainBounds = bounds;
   fitMain();
+  const lgd = L.control({position: "bottomleft"});
+  lgd.onAdd = () => { const d = L.DomUtil.create("div", "leaflet-control lgd"); d.appendChild($("#maplegend")); L.DomEvent.disableClickPropagation(d); return d; };
+  lgd.addTo(map);
   // номерата се виждат постоянно само при увеличение, иначе се застъпват
   let shown = null;
   const labels = () => {
@@ -950,7 +1057,8 @@ function initMap() {
     if (on === shown) return; shown = on;
     for (const ly of Object.values(tpLayers)) {
       if (!ly._main) continue;
-      ly.unbindTooltip().bindTooltip(ly._lbl, {direction: "center", className: "tpl", opacity: .95, permanent: on});
+      const txt = ly.getTooltip() ? ly.getTooltip().getContent() : ly._lbl;
+      ly.unbindTooltip().bindTooltip(txt, {direction: "center", className: "tpl", opacity: .95, permanent: on});
     }
   };
   map.on("zoomend", labels); labels();
@@ -1020,6 +1128,7 @@ function renderDay() {
     else fill = DAYCOL(o ? o.h : 0);
     layer.setStyle({fillColor: fill, color: st.moment ? fill : line, weight: 1.5, fillOpacity: st.moment ? (o && o.now ? .65 : .25) : .82});
     layer._fill = fill;
+    if (layer._main) layer.setTooltipContent(st.moment ? layer._lbl : (o && o.h ? `${layer._lbl} · ${fHs(o.h)} ч` : layer._lbl));
   }
   for (const d of meterDots) { const ly = tpLayers[d._tp]; d.setStyle({fillColor: ly && ly._fill ? ly._fill : css("--ink-3")}); }
   const main = st.list.filter(i => i.main), d = st.day;
@@ -1030,6 +1139,7 @@ function renderDay() {
     ? `<span class="chip live">${icon("zapoff")} Без ток в ${fT(st.moment)}</span><span class="chip good">${icon("zap")} Има ток</span>`
     : `<span class="muted">Часове без ток този ден:</span><span class="ramp"><i style="background:var(--s0)"></i>0</span><span class="ramp"><i style="background:var(--s1)"></i>&lt;1</span><span class="ramp"><i style="background:var(--s2)"></i>1–3</span><span class="ramp"><i style="background:var(--s3)"></i>3–6</span><span class="ramp"><i style="background:var(--s4)"></i>6–10</span><span class="ramp"><i style="background:var(--s5)"></i>10+</span>`;
   const items = st.list.slice().sort((a, b) => b.main - a.main || a.b - b.b);
+  $("#sidehd").textContent = "Прекъсвания този ден";
   $("#toplist").outerHTML = `<ul class="daylist" id="toplist">${items.length ? items.map((i, k) => `<li data-k="${k}"><i class="sw ${i.planned ? "p" : "u"}"></i><b>${fT(i.b)}–${i.ongoing ? "…" : fT(i.e)}</b>
       <span>${esc(short(i.city))}${i.main ? ` · ${scope(i).whole ? "цялото село" : i.tps.length + " ТП"}` : ""}</span><span class="muted">${fH(i.h)}${i.ch && i.ch.length ? ` · краят сменян ${i.ch.length}×` : ""}</span>${i.exp || i.exp0 ? `<span style="margin-left:auto;font-size:12.5px">${i.ongoing ? "очаква се до" : "обявено до"} <b>${fT(i.exp || i.exp0)}</b></span>` : ""}</li>`).join("")
     : `<li style="cursor:default" class="muted">Няма записани прекъсвания в общината този ден.</li>`}</ul>`;
@@ -1058,6 +1168,7 @@ function renderMap() {
     layer.setStyle({fillColor: fill, color: mapMode === "now" ? fill : line, weight: mapMode === "now" ? 1.5 : 1.5,
                     fillOpacity: mapMode === "now" ? (s.now ? .6 : .28) : .8});
     layer._fill = fill;
+    if (layer._main) layer.setTooltipContent(mapMode === "now" ? layer._lbl : `${layer._lbl} · ${mapMode === "hours" ? fHs(s.h) + " ч" : s.n + "×"}`);
   }
   for (const d of meterDots) { const ly = tpLayers[d._tp]; d.setStyle({fillColor: ly && ly._fill ? (mapMode === "now" ? ly._fill : css("--ink-2")) : css("--ink-3")}); }
   const lg = $("#maplegend");
@@ -1070,12 +1181,14 @@ function renderMap() {
       [1, 2, 3, 4, 5].map(k => `<span class="ramp"><i style="background:var(--s${k})"></i>${key === "n" && max < 5 ? "" : "до "}${f(step * k)}</span>`).join("") +
       `<span class="muted">${key === "h" ? "часове без ток" : "брой прекъсвания"} за избрания период</span>`;
   }
-  // класация на трафопостовете в основното село
-  const top = MAIN_TPS.map(c => ({c, ...stats[c]})).filter(x => x && x[mapMode === "now" ? "n" : key] > 0)
-    .sort((a, b) => b[mapMode === "hours" ? "h" : "n"] - a[mapMode === "hours" ? "h" : "n"]).slice(0, 6);
-  const k2 = mapMode === "hours" ? "h" : "n", mx = Math.max(1e-9, ...top.map(x => x[k2]));
-  $("#toplist").innerHTML = top.length ? `<li style="cursor:default;color:var(--ink-3);font-size:12px;font-weight:700;display:block">НАЙ-ЗАСЕГНАТИ В ${esc(CITY)}</li>` +
-    top.map(x => `<li data-c="${esc(x.c)}"><span><b>${esc(x.c)}</b>${streetSummary(x.c, 2) ? `<br><span class="muted" style="font-size:11.5px">${streetSummary(x.c, 2)}</span>` : ""}</span><span class="bg"><span class="bar" style="display:block;width:${Math.max(4, x[k2] / mx * 100)}%"></span></span><span class="val num">${k2 === "h" ? fHs(x.h) + " ч" : (x.n === 1 ? "1 път" : x.n + " пъти")}</span></li>`).join("") : "";
+  // всички трафопости в селото, подредени — панел до картата (на телефон: лента с чипове)
+  const k2 = mapMode === "hours" ? "h" : "n";
+  const top = MAIN_TPS.filter(c => tpLayers[c]).map(c => ({c, ...stats[c]}))
+    .sort((a, b) => (b.now - a.now) || (b[k2] - a[k2]) || a.c.localeCompare(b.c));
+  const mx = Math.max(1e-9, ...top.map(x => x[k2]));
+  $("#sidehd").textContent = `Трафопостове в ${title(D.city)} · ${k2 === "h" ? "часове без ток" : "прекъсвания"} (${periodDays ? periodDays + " дни" : "всички"})`;
+  $("#toplist").innerHTML = top.map(x => `<li data-c="${esc(x.c)}"><span class="nm"><i class="st" style="background:${x.now ? css("--bad") : css("--ok")}"></i><b>${esc(x.c.replace("VD_", ""))}</b><span class="muted small">${esc(streetSummary(x.c, 2).replace(/<[^>]+>/g, ""))}</span></span>
+      <span class="bg"><span class="bar" style="display:block;width:${x[k2] ? Math.max(4, x[k2] / mx * 100) : 0}%"></span></span><span class="val num">${k2 === "h" ? fHs(x.h) + " ч" : x.n + "×"}</span></li>`).join("");
   $("#toplist").querySelectorAll("li[data-c]").forEach(li => li.onclick = () => {
     const ly = tpLayers[li.dataset.c]; if (!ly) return;
     const b = ly.getBounds ? ly.getBounds() : L2(ly.getLatLng());
