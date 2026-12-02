@@ -147,8 +147,17 @@ def build_incidents(rows, now):
             exp = max((dt(r["expected_end"]) for r in g["rows"] if dt(r["expected_end"])), default=None)
             exp0 = max((dt(r.get("first_expected_end") or r["expected_end"]) for r in g["rows"]
                         if dt(r.get("first_expected_end") or r["expected_end"])), default=None)
+            changes = []
+            for r in g["rows"]:
+                for c in (r.get("exp_changes") or "").split(";"):
+                    if ">" in c:
+                        at, new = c.split(">", 1)
+                        if (at, new) not in changes:
+                            changes.append((at, new))
+            changes.sort(key=lambda x: dt(x[0]) or datetime.min)
             incidents.append({
                 "city": city,
+                "changes": [[iso(dt(a)), iso(dt(n))] for a, n in changes if dt(a) and dt(n)],
                 "b": g["begin"], "e": end, "ongoing": ongoing,
                 "hours": round(max((end - g["begin"]).total_seconds() / 3600, 0), 2),
                 "planned": g["type"].lower().startswith("планир"),
@@ -200,7 +209,7 @@ def main():
         out_inc.append({
             "city": i["city"], "b": iso(i["b"]), "e": iso(i["e"]), "ongoing": i["ongoing"],
             "h": i["hours"], "planned": i["planned"], "exp": iso(i["exp"]), "exp0": iso(i["exp0"]),
-            "delay": delay, "prec": i["prec"], "tps": i["tps"], "w": w,
+            "delay": delay, "prec": i["prec"], "tps": i["tps"], "w": w, "ch": i["changes"],
         })
 
     ok_runs = [r for r in runs if r["status"] in ("ok", "empty")]
@@ -235,6 +244,7 @@ def main():
         "addr_updated": addr.get("updated"),
         "planned": planned_items,
         "points": main_points,
+        "history": read_json(os.path.join(DATA, "history.json"), {}).get("periods", []),
         "planned_since": iso(dt(plan.get("since"))) if plan.get("since") else None,
         "planned_checked": iso(dt(plan.get("checked"))) if plan.get("checked") else None,
         "city": CITY, "obstina": OBSTINA_NAME,

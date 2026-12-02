@@ -24,7 +24,7 @@ OUTAGES = os.path.join(DATA, "outages.csv")
 RUNS = os.path.join(DATA, "runs.csv")
 
 FIELDS = ["key", "ceo", "city", "type", "begin", "expected_end",
-          "first_seen", "last_seen", "gone_at", "status", "first_expected_end"]
+          "first_seen", "last_seen", "gone_at", "status", "first_expected_end", "exp_changes"]
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/130.0 Safari/537.36")
 
@@ -237,6 +237,11 @@ def update(rows, status, recs, ts):
             rows[key] = row
         if not row.get("first_expected_end"):
             row["first_expected_end"] = row.get("expected_end") or r["expected_end"]
+        # всяка промяна на обявения край: „кога>нов час“, разделени с ;
+        if row.get("expected_end") and r["expected_end"] and r["expected_end"] != row["expected_end"]:
+            ch = [c for c in (row.get("exp_changes") or "").split(";") if c]
+            ch.append(f'{ts}>{r["expected_end"]}')
+            row["exp_changes"] = ";".join(ch)
         row.update(expected_end=r["expected_end"], type=r["type"],
                    city=r["city"], last_seen=ts, status="open", gone_at="")
     for key, row in rows.items():
