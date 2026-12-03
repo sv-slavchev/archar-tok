@@ -187,6 +187,19 @@ def zone_from_points(pl, r_m=35):
     return out or None
 
 
+def water_block():
+    """Обявените аварии на водата (water.py) — в съкратен вид за страницата."""
+    W = read_json(os.path.join(DATA, "water.json"), None)
+    if not W:
+        return None
+    keep = ("id", "pub", "mod", "b", "e", "scope", "area", "cause", "text", "url", "archived", "day", "changed")
+    return {
+        "status": W.get("status", {}),
+        "vidin": [{k: x[k] for k in keep if x.get(k) not in (None, "", False)} for x in W.get("vidin", [])],
+        "montana": [{k: x[k] for k in ("id", "date", "kind", "group", "text", "url") if x.get(k)} for x in W.get("montana", [])],
+    }
+
+
 def main():
     now = datetime.now(TZ).replace(tzinfo=None, second=0, microsecond=0)
     rows = read_csv(os.path.join(DATA, "outages.csv"))
@@ -254,6 +267,7 @@ def main():
         "thresholds": {"gust": GUST_KMH, "rain": RAIN_MM},
         "tps": tps,
         "incidents": out_inc,
+        "water": water_block(),
     }
     os.makedirs(DOCS, exist_ok=True)
     with open(os.path.join(DOCS, "data.json"), "w", encoding="utf-8") as f:
