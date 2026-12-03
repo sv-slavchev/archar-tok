@@ -57,6 +57,7 @@ td.flag{white-space:nowrap}
   <div><label for="to">До</label><input type="date" id="to"></div>
   <div><label for="scope">Обхват</label><select id="scope"><option value="">Цялото село</option></select></div>
   <div><label for="incl">Включи</label><select id="incl"><option value="all">всички прекъсвания</option><option value="u">само непланирани</option><option value="bad">само над 8 ч / 24 ч</option></select></div>
+  <div><label for="wat">Вода</label><select id="wat"><option value="1">включи авариите на ВиК</option><option value="">без вода</option></select></div>
   <button class="btn" onclick="window.print()">Печат / Запази като PDF</button>
   <a href="./">← към статистиката</a>
 </div></div>
@@ -105,7 +106,7 @@ fetch("data.json?" + Date.now()).then(r => r.json()).then(d => {
   $("#from").value = q.get("from") || iso(first);
   $("#to").value = q.get("to") || iso(NOW);
   if (q.get("tp")) $("#scope").value = q.get("tp");
-  ["from", "to", "scope", "incl"].forEach(id => $("#" + id).addEventListener("change", render));
+  ["from", "to", "scope", "incl", "wat"].forEach(id => $("#" + id).addEventListener("change", render));
   render();
 }).catch(e => { $("#page").innerHTML = `<p class="empty">Данните не можаха да се заредят (${esc(e.message)}).</p>`; });
 
@@ -175,6 +176,24 @@ function render() {
   <h2>2. Списък на прекъсванията${incl !== "all" ? ` (${incl === "u" ? "само непланирани" : "само над 8 ч / 24 ч"})` : ""}</h2>
   ${L.length ? `<table><tr><th class="n">№</th><th>Дата</th><th class="n">Начало</th><th class="n">Край***</th><th class="n">Продълж.</th><th>Вид</th><th class="n">ТП</th><th>Време*</th><th>Бележка****</th></tr>${rows}</table>`
     : `<p class="empty">Няма прекъсвания в избрания период.</p>`}
+
+  ${(() => {
+    // обявените аварии на водата (ВиК Видин) — за цялото село, независимо от трафопоста
+    if (!$("#wat").value || !D.water) return "";
+    const C = {street: "уличен водопровод", feed: "довеждащ водопровод", main: "главен водопровод", ps: "ПС „Добри дол“", power: "спрян ток в ПС", other: "авария"};
+    const W = (D.water.vidin || []).map(x => ({...x, nos: !x.b, b: P(x.b) || P(x.pub) || P(x.day + "T00:00"), e: P(x.e), pub: P(x.pub)}))
+      .filter(x => x.b && x.b <= to && (x.e || x.b) >= from).sort((a, b) => a.b - b.b);
+    if (!W.length) return `<h2>Водоподаване</h2><p class="empty">ВиК Видин не е обявявал аварии за ${esc(cityName)} в избрания период.</p>`;
+    const h = W.reduce((a, x) => a + (!x.nos && x.e ? (x.e - x.b) / 36e5 : 0), 0), whole = W.filter(x => x.scope === "whole").length;
+    const late = W.filter(x => x.pub && !x.nos && x.pub - x.b > 5 * 6e4).length;
+    return `<h2>Водоподаване — обявени аварии на ВиК Видин</h2>
+    <p>За периода ВиК Видин е обявил <b>${W.length}</b> аварии за с. ${esc(cityName)} (${whole} за цялото село) с обща обявена продължителност <b>${fH(h)}</b>; ${late} от съобщенията са публикувани след началото на спирането.</p>
+    <table><tr><th class="n">№</th><th>Дата</th><th class="n">Обявено</th><th>Обхват</th><th>Причина</th><th class="n">Публикувано</th></tr>
+    ${W.map((x, k) => `<tr><td class="n">${k + 1}</td><td style="white-space:nowrap">${fD(x.b)}</td><td class="n">${x.nos ? (x.e ? "до " + fT(x.e) : "—") : fT(x.b) + "–" + (x.e ? fT(x.e) : "…")}</td>
+      <td>${x.scope === "whole" ? "цялото село" : x.scope === "part" ? "частично" + (x.area ? " (" + esc(x.area) + ")" : "") : "—"}</td><td>${esc(C[x.cause] || "авария")}</td>
+      <td class="n ${x.pub && !x.nos && x.pub - x.b > 5 * 6e4 ? "flag" : ""}">${x.pub ? fT(x.pub) + (iso(x.pub) !== iso(x.b) ? " (" + fD(x.pub).slice(0, 5) + ")" : "") : "—"}</td></tr>`).join("")}</table>
+    <p class="note">Източник: vik-vidin.com (час на публикуване по сайта). Включени са само обявените аварии; часовете са обявените, не реалните. Селото се снабдява от ПС „Добри дол“ (ВиК Монтана).</p>`;
+  })()}
 
   ${(() => {
     const H0 = (D.history || [])[0]; if (!H0) return "";
