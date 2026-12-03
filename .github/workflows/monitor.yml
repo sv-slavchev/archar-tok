@@ -44,6 +44,10 @@ jobs:
       - name: Контур на селото и улици (само при нужда)
         if: steps.mon.outputs.skipped != 'true'
         run: python map_data.py --if-needed
+      - name: Аварии на водата — ВиК Видин и ВиК Монтана (на ~1 час)
+        if: steps.mon.outputs.skipped != 'true'
+        continue-on-error: true
+        run: python water.py --if-needed
       - name: Отчет
         if: steps.mon.outputs.skipped != 'true'
         run: python report.py
