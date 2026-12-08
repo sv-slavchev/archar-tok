@@ -13,40 +13,30 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ток Арчар">
-<script>try{const t=localStorage.getItem("archar-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<meta name="color-scheme" content="light dark">
+<script>try{const t=localStorage.getItem("archar-theme");if(t==="light"||t==="dark")document.querySelector('meta[name="color-scheme"]').content=t}catch(e){}</script>
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous" referrerpolicy="no-referrer">
 <style>
 :root{
-  --bg:#f5f4f0; --surface:#ffffff; --surface-2:#f0efea; --line:#e4e2db;
-  --ink:#16181d; --ink-2:#4b5059; --ink-3:#80858f;
-  --accent:#f5a524; --accent-ink:#8a5300;
-  --unpl:#E5484D; --plan:#3E7BFA; --water:#0891b2;
-  --ok:#1f9d63; --ok-bg:#e3f5ec; --bad:#d93036; --bad-bg:#fde8e8; --warn:#b26b00; --warn-bg:#fff2d9;
-  --s0:#efede6; --s1:#fde3cf; --s2:#f8b98d; --s3:#ee8550; --s4:#d4572a; --s5:#a83a18;
-  --shadow:0 1px 2px rgba(20,20,30,.04),0 4px 16px rgba(20,20,30,.05);
-  --r:18px;
+  /* една тема с light-dark(): цветовете следват color-scheme (системата или избора от бутона) */
+  color-scheme:light dark;
+  --bg:light-dark(#f5f4f0,#0f1115); --surface:light-dark(#ffffff,#171a20); --surface-2:light-dark(#f0efea,#1e222a); --line:light-dark(#e4e2db,#2a2f38);
+  --ink:light-dark(#16181d,#eef0f3); --ink-2:light-dark(#4b5059,#b4bac4); --ink-3:light-dark(#80858f,#7e8591); --accent:#f5a524;
+  --accent-ink:light-dark(#8a5300,#f5c46b); --unpl:light-dark(#E5484D,#EF5257); --plan:light-dark(#3E7BFA,#4A86F7); --water:light-dark(#0891b2,#22b8d9);
+  --ok:light-dark(#1f9d63,#3ccf8a); --ok-bg:light-dark(#e3f5ec,#12301f); --bad:light-dark(#d93036,#ff6b6f); --bad-bg:light-dark(#fde8e8,#3a1517);
+  --warn:light-dark(#b26b00,#f5b54a); --warn-bg:light-dark(#fff2d9,#33270f); --s0:light-dark(#efede6,#232730); --s1:light-dark(#fde3cf,#4a2a1c);
+  --s2:light-dark(#f8b98d,#7a3a1c); --s3:light-dark(#ee8550,#b5501f); --s4:light-dark(#d4572a,#e5692c); --s5:light-dark(#a83a18,#ff9a5c);
+  --shadow:0 1px 2px rgba(20,20,30,.04),0 4px 16px rgba(20,20,30,.05); --r:18px;
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
-  --bg:#0f1115; --surface:#171a20; --surface-2:#1e222a; --line:#2a2f38;
-  --ink:#eef0f3; --ink-2:#b4bac4; --ink-3:#7e8591;
-  --accent:#f5a524; --accent-ink:#f5c46b;
-  --unpl:#EF5257; --plan:#4A86F7; --water:#22b8d9;
-  --ok:#3ccf8a; --ok-bg:#12301f; --bad:#ff6b6f; --bad-bg:#3a1517; --warn:#f5b54a; --warn-bg:#33270f;
-  --s0:#232730; --s1:#4a2a1c; --s2:#7a3a1c; --s3:#b5501f; --s4:#e5692c; --s5:#ff9a5c;
-  --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25);
-}}
-:root[data-theme=dark]{
-  --bg:#0f1115; --surface:#171a20; --surface-2:#1e222a; --line:#2a2f38;
-  --ink:#eef0f3; --ink-2:#b4bac4; --ink-3:#7e8591;
-  --accent:#f5a524; --accent-ink:#f5c46b;
-  --unpl:#EF5257; --plan:#4A86F7; --water:#22b8d9;
-  --ok:#3ccf8a; --ok-bg:#12301f; --bad:#ff6b6f; --bad-bg:#3a1517; --warn:#f5b54a; --warn-bg:#33270f;
-  --s0:#232730; --s1:#4a2a1c; --s2:#7a3a1c; --s3:#b5501f; --s4:#e5692c; --s5:#ff9a5c;
-  --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25);
-}
+:root:has(> head > meta[name="color-scheme"][content="light"]){color-scheme:light}
+:root:has(> head > meta[name="color-scheme"][content="dark"]){color-scheme:dark}
+/* стойности, които не са цветове, се превключват със селектор + медия заявка */
+@media (prefers-color-scheme:dark){:root:not(:has(> head > meta[name="color-scheme"][content="light"])){--shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25)}}
+:root:has(> head > meta[name="color-scheme"][content="dark"]){--shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25)}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
@@ -89,7 +79,6 @@ section.tab.on{display:block}
 .persel svg{width:16px;height:16px}
 .persel select{all:unset;cursor:pointer;color:var(--ink);padding-right:16px;font-weight:700}
 .persel::after{content:"";position:absolute;right:11px;top:15px;width:6px;height:6px;border-right:2px solid var(--ink-3);border-bottom:2px solid var(--ink-3);transform:rotate(45deg);pointer-events:none}
-.persel select option{color:#16181d;background:#fff}
 .card .hdr{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .perslot[hidden]{display:none}
 .sublab{font-size:12px;font-weight:800;color:var(--ink-3);letter-spacing:.03em;margin:2px 0 -4px}
@@ -236,8 +225,8 @@ h1{font-size:clamp(26px,5vw,38px);line-height:1.08;margin:12px 0 4px;font-weight
 #map{height:min(68vh,620px);border-radius:14px;overflow:hidden;background:var(--surface-2);z-index:0}
 @media(max-width:640px){#map{height:62vh}}
 .leaflet-container{font:inherit;background:var(--surface-2)}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .osm-tiles{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}}
-:root[data-theme=dark] .osm-tiles{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}
+@media (prefers-color-scheme:dark){:root:not(:has(> head > meta[name="color-scheme"][content="light"])) .osm-tiles{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}}
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .osm-tiles{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}
 .leaflet-interactive:focus{outline:none}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
 .leaflet-popup-content{margin:12px 14px;font-size:13.5px;line-height:1.45}
@@ -468,7 +457,7 @@ footer ul{margin:0;padding-left:18px}
   <main id="app"><div class="loading">Зареждане на данните…</div></main>
 </div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>
 "use strict";
 /* ---------------- помощни ---------------- */
@@ -495,7 +484,9 @@ function fH(h) {
 const fHs = h => h < 10 ? h.toFixed(1).replace(".", ",") : Math.round(h).toString();
 const short = s => title(s).replace(/,\s*общ\..*$/i, "");
 const title = s => s.toLowerCase().replace(/(^|[\s,.-])(\S)/g, (m, a, b) => a + b.toUpperCase()).replace(/ Общ\. /, " общ. ");
-const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+// токените са light-dark(…), затова цветът се изчислява през скрит елемент, а не се чете суровата стойност
+const _cp = document.createElement("i"); _cp.style.display = "none"; document.documentElement.append(_cp);
+const css = v => { _cp.style.color = `var(${v})`; return getComputedStyle(_cp).color; };
 const dayKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
@@ -735,15 +726,22 @@ function initTabs() {
     if (b.dataset.f) listFilter = b.dataset.f; else listScope = b.dataset.s;
     listShown = 12; renderList();
   });
-  // тема: автоматично → светла → тъмна
-  const tb = $("#themebtn"), names = {"": "автоматично", light: "светла", dark: "тъмна"}, ic = {"": "auto", light: "sun", dark: "moon"};
-  const show = () => { const t = document.documentElement.dataset.theme || ""; tb.innerHTML = icon(ic[t]); tb.title = "Тема: " + names[t]; };
+  // тема: следва системата; бутонът превключва към обратната на показаната.
+  // Ако избраната съвпада със системната, изборът се изтрива и страницата пак следва системата.
+  const tb = $("#themebtn"), meta = $('meta[name="color-scheme"]'), mq = matchMedia("(prefers-color-scheme: dark)");
+  const sys = () => mq.matches ? "dark" : "light", shown = () => meta.content === "light dark" ? sys() : meta.content;
+  const show = () => { const t = shown(), auto = meta.content === "light dark";
+    tb.innerHTML = icon(t === "dark" ? "moon" : "sun");
+    tb.title = `Тема: ${t === "dark" ? "тъмна" : "светла"}${auto ? " (като системата)" : ""} — натиснете за ${t === "dark" ? "светла" : "тъмна"}`;
+    tb.setAttribute("aria-label", tb.title); };
+  const apply = v => { meta.content = v || "light dark"; show(); renderAll(); };
   tb.onclick = () => {
-    const t = document.documentElement.dataset.theme || "", nx = t === "" ? "light" : t === "light" ? "dark" : "";
-    if (nx) document.documentElement.dataset.theme = nx; else delete document.documentElement.dataset.theme;
-    try { nx ? localStorage.setItem("archar-theme", nx) : localStorage.removeItem("archar-theme"); } catch (_) {}
-    show(); renderAll();
+    const target = shown() === "dark" ? "light" : "dark", keep = target !== sys();
+    try { keep ? localStorage.setItem("archar-theme", target) : localStorage.removeItem("archar-theme"); } catch (_) {}
+    apply(keep ? target : "");
   };
+  addEventListener("storage", e => { if (e.key === "archar-theme") apply(e.newValue === "light" || e.newValue === "dark" ? e.newValue : ""); });
+  mq.addEventListener("change", () => { if (meta.content === "light dark") apply(""); else show(); });
   show();
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 }
@@ -925,6 +923,7 @@ function autocomplete(input, getItems, onPick) {
   input.addEventListener("focus", open);
   input.addEventListener("click", () => { if (box.hidden) open(); });
   input.addEventListener("keydown", e => {
+    if (e.isComposing || e.keyCode === 229) return;      // Enter, който потвърждава IME, не избира
     if (box.hidden) { if (e.key === "ArrowDown") { e.preventDefault(); open(); } return; }
     if ((e.key === "ArrowDown" || e.key === "ArrowUp") && items.length) { e.preventDefault(); sel = (sel + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length; mark(); }
     else if (e.key === "Enter" && sel >= 0) { e.preventDefault(); pick(items[sel]); }
