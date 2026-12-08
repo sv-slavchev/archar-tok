@@ -83,13 +83,17 @@ def cause_of(t):
     return "other"
 
 
+def _area(a):
+    return re.split(r"\s+(?:от|в|за периода)\s+\d|\s+от\s+\d|\s*[.(]", a)[0].strip(" ,.–-")
+
+
 def scope_of(t):
     if re.search(r"частичн|нарушен", t, re.I):
         m = re.search(r"за\s+(Турската махала|[Цц]ентъра[^,–-]*|централната част[^,–-]*|[^,–-]*махала)", t)
-        return "part", (m.group(1).strip() if m else "")
+        return "part", (_area(m.group(1)) if m else "")
     m = re.search(r"(Турската махала|[Цц]ентъра на селото|централната част на селото|[А-Яа-я]+ махала|ул\.[^,–-]+)", t)
     if m:
-        return "part", m.group(1).strip()
+        return "part", _area(m.group(1))
     return "whole", ""
 
 
