@@ -187,6 +187,30 @@ def zone_from_points(pl, r_m=35):
     return out or None
 
 
+def pump_block():
+    """Ток в с. Добри дол (ПС „Добри дол“): текущи и минали прекъсвания + планирани от графика на ЕРМ."""
+    st = read_json(os.path.join(DATA, "pump.json"), None)
+    pl = read_json(os.path.join(DATA, "planned.json"), {}) or {}
+    pi = pl.get("pump_items", [])
+    if not st and not pi:
+        return None
+    st = st or {}
+    def d(s):        # „ДД.ММ.ГГГГ ЧЧ:ММ“ (ЕРМ/графика) → ISO
+        try:
+            return datetime.strptime(s, "%d.%m.%Y %H:%M").isoformat(timespec="minutes")
+        except (TypeError, ValueError):
+            return None
+    def g(s):        # „ГГГГ-ММ-ДД ЧЧ:ММ“ → ISO
+        return s.replace(" ", "T") if s else None
+    return {
+        "village": st.get("village", "ДОБРИ ДОЛ"), "checked": g(st.get("checked")), "status": st.get("status"), "since": g(st.get("since")),
+        "pump_tps": st.get("pump_tps", []),     # празно = не се знае кой ТП захранва станцията → без предупреждение
+        "current": [{"b": d(c["begin"]) or g(c["first_seen"]), "exp": d(c.get("expected_end")), "type": c.get("type"), "seen": g(c.get("first_seen")), "tp": c.get("ceo")} for c in st.get("current", [])],
+        "history": [{"b": d(c["begin"]) or g(c["first_seen"]), "e": g(c.get("gone_at")), "type": c.get("type"), "tp": c.get("ceo")} for c in st.get("history", [])][-60:],
+        "planned": [{"b": d(i["begin"]), "e": d(i["end"]), "seen": d(i["seen"]) if i.get("seen") else None} for i in pi][-30:],
+    }
+
+
 def water_block():
     """Обявените аварии на водата (water.py) — в съкратен вид за страницата."""
     W = read_json(os.path.join(DATA, "water.json"), None)
@@ -268,6 +292,7 @@ def main():
         "tps": tps,
         "incidents": out_inc,
         "water": water_block(),
+        "pump": pump_block(),
     }
     os.makedirs(DOCS, exist_ok=True)
     with open(os.path.join(DOCS, "data.json"), "w", encoding="utf-8") as f:
