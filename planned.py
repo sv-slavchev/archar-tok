@@ -28,6 +28,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
 OUT = os.path.join(DATA, "planned.json")
 OBSTINA = os.environ.get("ERM_OBSTINA_NAME", "Димово").upper()
+# помпената станция, от която идва водата: планирано спиране на тока там = възможно спиране на водата
+PUMP_OBSTINA = os.environ.get("PUMP_OBSTINA_NAME", "Лом").upper()
+PUMP_VILLAGE = os.environ.get("PUMP_VILLAGE", "ДОБРИ ДОЛ").upper()
 TZ = ZoneInfo("Europe/Sofia")
 CHECK_HOURS = 6          # списъкът с графици е ~600 KB — не го теглим по-често
 BACKFILL_DAYS = 30       # при първо пускане: графиците от последните 30 дни (без момент на обявяване)
@@ -129,6 +132,11 @@ def main():
             print("Неуспешно сваляне на", doc_id, r.status_code)
             continue
         rows = parse_pdf(r.content)
+        pump = [x for x in parse_pdf(r.content, PUMP_OBSTINA) if PUMP_VILLAGE in x["city"].upper()]
+        for row in pump:
+            key = (row["city"], row["begin"], row["end"])
+            if not any((i["city"], i["begin"], i["end"]) == key for i in st.setdefault("pump_items", [])):
+                st["pump_items"].append({**row, "doc": doc_id, "seen": seen})
         st["docs"][doc_id] = {"date": day, "seen": seen, "rows": len(rows)}
         for row in rows:
             key = (row["city"], row["begin"], row["end"])
@@ -144,6 +152,8 @@ def main():
     cutoff = now() - timedelta(days=400)
     st["items"] = [i for i in st["items"] if datetime.strptime(i["begin"], FMT) >= cutoff]
     st["items"].sort(key=lambda i: datetime.strptime(i["begin"], FMT))
+    st["pump_items"] = sorted([i for i in st.get("pump_items", []) if datetime.strptime(i["begin"], FMT) >= cutoff],
+                              key=lambda i: datetime.strptime(i["begin"], FMT))
     save(st)
     print(f"График: {len(docs)} файла, нови {new}; записи за община {OBSTINA.title()}: {len(st['items'])}")
 
