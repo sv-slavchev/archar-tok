@@ -122,9 +122,11 @@ section.tab.on{display:block}
   body>#nav{display:flex;position:fixed;margin:0;left:0;right:0;bottom:0;z-index:1200;border-radius:0;border:none;border-top:1px solid var(--line);background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:6px 4px calc(6px + env(safe-area-inset-bottom));justify-content:space-around;gap:0}
   body>#nav a{display:flex;text-decoration:none;white-space:nowrap;flex-direction:column;gap:2px;padding:5px 2px 4px;font-size:12px;font-weight:700;flex:1;align-items:center;border-radius:12px;position:relative;color:var(--ink-2);min-height:48px}
   body>#nav a svg{width:22px;height:22px}
-  body>#nav a[aria-current=page]{background:none;box-shadow:none;color:var(--ink)}
-  body>#nav a svg{padding:3px 14px;box-sizing:content-box;border-radius:999px;transition:background .2s}
-  body>#nav a[aria-current=page] svg{stroke-width:2.4;background:color-mix(in srgb,var(--accent) 30%,transparent);color:var(--ink)}
+  /* активният раздел: цялата плочка с фон + удебелен текст + оранжева черта отгоре */
+  body>#nav a{transition:background .2s,color .2s;margin:0 3px}
+  body>#nav a[aria-current=page]{background:color-mix(in srgb,var(--accent) 22%,var(--surface));box-shadow:none;color:var(--ink);font-weight:800}
+  body>#nav a[aria-current=page]::before{content:"";position:absolute;top:0;left:28%;right:28%;height:3px;border-radius:0 0 3px 3px;background:var(--accent)}
+  body>#nav a[aria-current=page] svg{stroke-width:2.4}
   body>#nav a .dotlive{position:absolute;top:4px;right:calc(50% - 16px);width:7px;height:7px;border-radius:50%;background:var(--bad);display:none}
   body>#nav a.alert .dotlive{display:inline-block}
   body>#nav{transform:translateZ(0)}   /* собствен слой — не изчезва при инерционно превъртане */
@@ -372,7 +374,32 @@ h1{font-size:clamp(26px,5vw,38px);line-height:1.08;margin:12px 0 4px;font-weight
   #water .wrow .whd a.go{font-size:12.5px}
 }
 @media(max-width:340px){.board{grid-template-columns:1fr}}
-@media(max-width:560px){.board:has(.wrow.on){grid-template-columns:1fr}}   /* при авария/предупреждение водата има нужда от целия ред */
+/* табове „Ток | Вода“ — само на тесен екран; на по-широк двете плочки са една до друга */
+.btabs{display:none}
+@media(max-width:560px){
+  .board{grid-template-columns:1fr!important;gap:0}
+  .btabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+  .btabs [role=tab]{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:8px;align-items:center;
+    min-height:52px;padding:8px 12px;border-radius:14px;background:var(--surface-2);border:1.5px solid transparent;color:var(--ink-2)}
+  .btabs [role=tab] svg{grid-row:1/3;width:20px;height:20px}
+  .btabs [role=tab] .l{font-weight:800;font-size:14px;line-height:1.2}
+  .btabs [role=tab] .s{font-size:12px;font-weight:700;line-height:1.25;display:flex;align-items:center;gap:5px}
+  .btabs [role=tab] .s::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ink-3);flex:none}
+  .btabs [data-st=ok] .s::before{background:var(--ok)}
+  .btabs [data-st=warn] .s::before{background:var(--warn)}
+  .btabs [data-st=bad] .s::before{background:var(--bad);animation:pulse 2s infinite}
+  .btabs [data-st=bad] .s{color:var(--bad)}.btabs [data-st=warn] .s{color:var(--warn)}
+  .btabs [aria-selected=true]{background:var(--surface);border-color:var(--accent);color:var(--ink);box-shadow:var(--shadow)}
+  .btabs [role=tab]:focus-visible{outline:2.5px solid var(--accent);outline-offset:2px}
+  .board[data-show=tok] #water,.board[data-show=voda] #status{display:none}
+  /* плочката е на целия ред — по-просторна подредба */
+  .board .status{position:static;grid-template-columns:auto 1fr;gap:4px 14px;padding:14px 16px}
+  .board .status .dot{position:static;width:40px;height:40px;grid-row:1/4;align-self:start}
+  .board .status .meta{grid-column:2}
+  .board .status h2{padding-right:0}
+  .status .kick{display:none}
+  #water .whd{font-size:12px}
+}
 #upcoming:not(:empty){margin-top:12px}
 .wrow{display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:14px;font-size:14px;background:var(--surface);border:1px solid var(--line)}
 .wrow>svg{width:20px;height:20px;color:var(--water);flex:none}
@@ -604,6 +631,8 @@ function init(data) {
   document.title = `Ток в ${nice} — прекъсвания и статистика`;
   $("#title").textContent = `Ток в ${nice}`;
   buildLayout(); $("#app").removeAttribute("aria-busy"); renderStatus();
+  $(".btabs").addEventListener("click", e => { const b = e.target.closest("[role=tab]"); if (b) { boardPick = b.dataset.b; showBoard(boardPick); } });
+  $(".btabs").addEventListener("keydown", e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { const v = $(".board").dataset.show === "tok" ? "voda" : "tok"; boardPick = v; showBoard(v); $(`.btabs [data-b=${v}]`).focus(); } });
   initPlanned(); renderUpcoming();
   buildAddr(); initMap(); drawPin(); initDayCtl(); renderAll(); renderFoot(); initTabs();
   setInterval(renderUpcoming, 60e3);   // обратното броене в известието
@@ -634,6 +663,25 @@ const scope = i => {
 };
 
 /* ---------------- статус сега ---------------- */
+/* табове „Ток | Вода“ на тесен екран: по подразбиране токът; ако има ток, но водата е спряна/предстои — водата.
+   Състоянието на всеки таб се вижда и в заглавието му (точка + кратък текст), затова скритата плочка не крие проблем. */
+let boardPick = null, boardAuto = null;
+function updateBoardTabs() {
+  const board = $(".board"); if (!board) return;
+  const st = $("#status"), w = $("#water .wrow");
+  const tok = st.classList.contains("off") ? ["bad", "Няма ток"] : st.classList.contains("unk") ? ["warn", "Няма данни"] : ["ok", "Има ток"];
+  const voda = !w ? ["", "—"] : w.classList.contains("warn") ? ["warn", "Възможно спиране"]
+    : w.classList.contains("on") ? (/Няма вода/.test(w.textContent) ? ["bad", "Спряна"] : ["warn", "Предстои спиране"]) : ["ok", "Няма аварии"];
+  const set = (id, [c, t]) => { const b = $(id); b.dataset.st = c; b.querySelector(".s").textContent = t; };
+  set("#bt-tok", tok); set("#bt-voda", voda);
+  const auto = tok[0] === "ok" && (voda[0] === "bad" || voda[0] === "warn") ? "voda" : "tok";
+  if (auto !== boardAuto) { boardAuto = auto; boardPick = null; }     // при промяна на състоянието изборът се връща на автоматичния
+  showBoard(boardPick || auto);
+}
+function showBoard(v) {
+  const board = $(".board"); board.dataset.show = v;
+  board.querySelectorAll(".btabs [role=tab]").forEach(b => { const on = b.dataset.b === v; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
+}
 function renderStatus() {
   const el = $("#status");
   const lc = D.last_check, lcAt = lc && P(lc.at);
@@ -673,9 +721,13 @@ function buildLayout() {
       <option value="7">7 дни</option><option value="30">30 дни</option><option value="90">3 месеца</option><option value="365">Година</option><option value="0">Цялото наблюдение</option></select></label>`;
   $("#app").innerHTML = `
   <section class="tab" id="tab-sega" aria-label="Сега">
-    <div class="board">
-      <div id="status" class="status unk" aria-live="polite"><div class="dot">${icon("alert")}</div><div><h2>Зареждане…</h2></div></div>
-      <div id="water"></div>
+    <div class="board" data-show="tok">
+      <div class="btabs" role="tablist" aria-label="Ток и вода">
+        <button type="button" role="tab" id="bt-tok" data-b="tok" aria-controls="status" aria-selected="true">${icon("zap")}<span class="l">Ток</span><span class="s"></span></button>
+        <button type="button" role="tab" id="bt-voda" data-b="voda" aria-controls="water" aria-selected="false">${icon("drop")}<span class="l">Вода</span><span class="s"></span></button>
+      </div>
+      <div id="status" class="status unk" aria-live="polite" role="tabpanel" aria-labelledby="bt-tok"><div class="dot">${icon("alert")}</div><div><h2>Зареждане…</h2></div></div>
+      <div id="water" role="tabpanel" aria-labelledby="bt-voda"></div>
     </div>
     <div id="upcoming"></div>
     <section class="card" id="c-addr"><div class="hd"><h3><span class="ic">${icon("home")}</span>Моят адрес</h3>
@@ -828,7 +880,7 @@ function renderAll() {
   renderAddr(); renderKpis(); renderNorms(); renderPlanned(); renderHistory(); renderMap(); renderPromise();
   $("#c-week").hidden ? renderCal() : renderWeek();
   renderHour(); renderWd(); renderCompare($("#cmpmode [aria-pressed=true]").dataset.m); renderList();
-  renderWater(); renderWaterStats(); renderWaterList();
+  renderWater(); renderWaterStats(); renderWaterList(); updateBoardTabs();
 }
 
 /* ---------------- моят адрес ---------------- */
