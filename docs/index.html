@@ -164,6 +164,12 @@ h1{font-size:clamp(26px,5vw,38px);line-height:1.08;margin:12px 0 4px;font-weight
 #upcoming .up.now .prg{background:repeating-linear-gradient(115deg,color-mix(in srgb,var(--bad) 18%,transparent) 0 14px,color-mix(in srgb,var(--bad) 10%,transparent) 14px 28px);border-right-color:color-mix(in srgb,var(--bad) 60%,transparent)}
 @keyframes upflow{from{background-position:0 0}to{background-position:30.9px 0}}   /* 28px / sin(115°): безшевно повторение */
 @media(prefers-reduced-motion:reduce){#upcoming .up .prg{animation:none;transition:none}}
+#upcoming .up.pend .ic::after{animation:none;opacity:0}
+#upcoming .up.pend .prg{opacity:.55}
+.ntc{display:flex;gap:7px;align-items:flex-start;margin-top:8px;padding:7px 10px;border-radius:10px;font-size:13px;line-height:1.4;font-weight:600;
+  background:color-mix(in srgb,var(--surface) 82%,transparent);border:1px dashed color-mix(in srgb,var(--warn) 55%,var(--line));color:var(--ink)}
+.ntc svg{width:16px;height:16px;flex:none;margin-top:2px;color:var(--warn)}
+.ntc a{white-space:nowrap}
 #upcoming .up .ic{position:relative;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:var(--accent);color:#2a1a00}
 #upcoming .up .ic svg{width:24px;height:24px}
 #upcoming .up .ic::after{content:"";position:absolute;inset:-4px;border-radius:17px;border:2px solid var(--accent);animation:ring 2.2s ease-out infinite}
@@ -182,6 +188,9 @@ h1{font-size:clamp(26px,5vw,38px);line-height:1.08;margin:12px 0 4px;font-weight
 .plan-list li{display:grid;grid-template-columns:110px 1fr auto;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;font-size:14px}
 .plan-list li.me{border-color:var(--plan);background:color-mix(in srgb,var(--plan) 8%,var(--surface))}
 .plan2{display:grid;grid-template-columns:1fr 1fr;gap:18px 22px;align-items:start}
+.plan2>div{min-width:0}
+.plan-list li>*{min-width:0}
+.plan-list li .chip{white-space:normal;max-width:100%}
 @media(max-width:860px){.plan2{grid-template-columns:1fr}}
 .plh{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:var(--ink-3);letter-spacing:.03em;margin:0 0 8px}
 .plh small{font-weight:600;letter-spacing:0}
@@ -1171,23 +1180,40 @@ function noticeCheck(i) {                      // 48-часово предизв
   const h = (p.b - p.seen) / H;
   return {hours: h, late: h < 48 - NOTICE_SLACK};
 }
+/* съобщение на ЕРМ, че спира/ограничава плановите ремонти, което засяга деня на прекъсването */
+function ermNotice(d) {
+  const day = dayKey(d);
+  for (const n of D.erm_notices || []) {
+    if (n.from && n.to && day >= n.from && day <= n.to) return {n, kind: "stop"};
+    if (n.restrict && n.active !== false && n.published && day >= n.published && (!n.from || day < n.from)) return {n, kind: "restrict"};
+  }
+  return null;
+}
+const ntLine = (x, past) => !x ? "" : `<div class="ntc">${icon("alert")}<span>${x.kind === "stop"
+  ? `ЕРМ Запад спира плановите ремонти от ${fD(P(x.n.from + "T00:00"))} до ${fD(P(x.n.to + "T00:00"))}.${past ? "" : " Това прекъсване вероятно ще бъде отменено."}`
+  : `ЕРМ Запад ограничава плановите ремонти до минимум, само неотложни (съобщение от ${fD(P(x.n.published + "T00:00"))}).${past ? "" : " Прекъсването може да бъде отменено."}`}
+  <a href="${esc(x.n.url)}" target="_blank" rel="noopener">съобщението ↗</a></span></div>`;
 function renderUpcoming() {
   const T = new Date() > NOW ? new Date() : NOW;   // броячът върви с часовника, данните — с последната проверка
   const up = PLANNED.filter(p => p.main && p.e > T).sort((a, b) => a.b - b.b);
   const el = $("#upcoming");
   if (!up.length) { el.innerHTML = ""; return; }
-  const p = up[0], live = p.b <= T;
+  const p = up[0], inWin = p.b <= T;
+  // по график е сега — но тече ли реално? (картата на ЕРМ често го показва със закъснение или изобщо не)
+  const real = inWin && MAIN.some(i => i.ongoing), live = inWin && real, pend = inWin && !real;
+  const nx = ermNotice(p.b), chk = P((D.last_check || {}).at || D.last_check);
   const day = dayKey(p.b) === dayKey(T) ? "Днес" : dayKey(p.b) === dayKey(new Date(+T + DAY)) ? "Утре" : WD[p.b.getDay()] + " " + fD(p.b);
-  const left = (live ? p.e : p.b) - T, hh = Math.floor(left / H), dd = Math.floor(hh / 24);
+  const left = (inWin ? p.e : p.b) - T, hh = Math.floor(left / H), dd = Math.floor(hh / 24);
   const cd = dd >= 1 ? [`${dd} ${dd === 1 ? "ден" : "дни"}${hh % 24 ? " " + (hh % 24) + " ч" : ""}`] : hh >= 1 ? [`${hh} ч ${Math.floor(left % H / 6e4)} мин`] : [`${Math.max(1, Math.round(left / 6e4))} мин`];
   // напредък: от обявяването (или 48 ч преди началото) до началото; по време на прекъсването — до края
-  const from = live ? +p.b : Math.min(+p.b - H, p.seen ? +p.seen : +p.b - 48 * H), to = live ? +p.e : +p.b;
+  const from = inWin ? +p.b : Math.min(+p.b - H, p.seen ? +p.seen : +p.b - 48 * H), to = inWin ? +p.e : +p.b;
   const prog = Math.max(0, Math.min(1, (T - from) / (to - from)));
-  el.innerHTML = `<div class="up${live ? " now" : ""}" role="status" style="--p:${prog.toFixed(4)}"><span class="prg" aria-hidden="true"></span><span class="ic">${icon(live ? "zapoff" : "cal")}</span>
-    <div><div class="k">${live ? "Сега тече планирано прекъсване" : "Предстои планирано прекъсване на тока"}</div>
+  el.innerHTML = `<div class="up${live ? " now" : ""}${pend ? " pend" : ""}" role="status" style="--p:${prog.toFixed(4)}"><span class="prg" aria-hidden="true"></span><span class="ic">${icon(live ? "zapoff" : pend ? "clock" : "cal")}</span>
+    <div><div class="k">${live ? "Сега тече планирано прекъсване" : pend ? "По график е сега — ЕРМ още не показва прекъсване" : "Предстои планирано прекъсване на тока"}</div>
       <div class="w">${day}, ${fT(p.b)}–${fT(p.e)}</div>
-      <div class="s">В част от ${esc(title(D.city))}${up.length > 1 ? ` · и още ${up.length - 1} в графика` : ""}. ЕРМ не уточнява улиците — <a href="https://info.ermzapad.bg/webint/vok/avplan.php?BBKING=FYI" target="_blank" rel="noopener">проверете по клиентски номер</a>.</div></div>
-    <div class="cd"><small>${live ? "до края" : "започва след"}</small><b>${cd[0]}</b></div></div>`;
+      <div class="s">${pend ? `Последна проверка в ${chk ? fT(chk) : "—"}: в ${esc(title(D.city))} има ток. Ако прекъсването започне, ще се отбележи до 15 мин.` : `В част от ${esc(title(D.city))}${up.length > 1 ? ` · и още ${up.length - 1} в графика` : ""}. ЕРМ не уточнява улиците — <a href="https://info.ermzapad.bg/webint/vok/avplan.php?BBKING=FYI" target="_blank" rel="noopener">проверете по клиентски номер</a>.`}</div>
+      ${ntLine(nx)}</div>
+    <div class="cd"><small>${inWin ? "до края по график" : "започва след"}</small><b>${cd[0]}</b></div></div>`;
 }
 function renderPlanned() {
   const body = $("#c-plan .body");
@@ -1199,12 +1225,12 @@ function renderPlanned() {
     const left = p.b - NOW, inTxt = p.b <= NOW ? "" : left < DAY ? `след ${Math.max(1, Math.floor(left / H))} ч` : `след ${Math.floor(left / DAY)} ${Math.floor(left / DAY) === 1 ? "ден" : "дни"}`;
     return `<li class="${p.main ? "me" : ""}"><span class="d">${dayL(p)}<small>${fT(p.b)}–${fT(p.e)}</small></span>
       <span class="c">Част от <b>${esc(short(p.city))}</b>${inTxt ? `<span class="muted small"> · ${inTxt}</span>` : ""}</span>
-      ${p.b <= NOW ? `<span class="chip live">${icon("zapoff")} тече сега</span>` : `<span class="chip ${nt != null && nt < 48 - NOTICE_SLACK ? "bad" : ""}">${nt != null ? `обявено ~${nt} ч по-рано` : "по графика"}</span>`}</li>`;
+      ${p.b <= NOW ? (p.main && !MAIN.some(i => i.ongoing) ? `<span class="chip">по график е сега · ЕРМ не показва прекъсване</span>` : `<span class="chip live">${icon("zapoff")} тече сега</span>`) : `<span class="chip ${nt != null && nt < 48 - NOTICE_SLACK ? "bad" : ""}">${nt != null ? `обявено ~${nt} ч по-рано` : "по графика"}</span>`}${p.main && ermNotice(p.b) ? `<span class="chip" style="border:1px dashed var(--warn)">може да бъде отменено</span>` : ""}</li>`;
   };
   const liPast = p => {
     const o = planOutcome(p);
     const res = !o ? `<span class="muted">преди началото на наблюдението</span>`
-      : o.none ? `<span class="muted">не е регистрирано прекъсване</span>`
+      : o.none ? `<span class="muted">не е регистрирано прекъсване${ermNotice(p.b) ? " — вероятно отменено (ЕРМ ограничава ремонтите)" : ""}</span>`
       : `реално ${fT(o.i.b)}–${o.i.ongoing ? "…" : fT(o.i.e)} · ${o.s.whole ? "цялото село" : `${o.s.k} от ${o.s.n} ТП`}`;
     const ch = o && o.i ? [o.wider ? `<span class="chip bad" title="Обявено за част от селото">частично → цялото село</span>` : "",
       o.early ? `<span class="chip bad">започна по-рано</span>` : "", o.late ? `<span class="chip bad">+${fH((o.i.e - p.e) / H)} след обявеното</span>` : ""].join("") : "";
@@ -1215,7 +1241,8 @@ function renderPlanned() {
   if (!D.planned_since) { body.innerHTML = `<div class="empty">Графикът ще се появи след първата проверка.</div>`; return; }
   const upMain = up.filter(p => p.main), upOther = up.filter(p => !p.main);
   const cityN = esc(title(D.city));
-  body.innerHTML = `<div class="plan2"><div>
+  const actN = (D.erm_notices || []).filter(n => n.active !== false && (!n.to || dayKey(NOW) <= n.to));
+  body.innerHTML = actN.map(n => `<div class="ntc" style="margin:0 0 14px">${icon("alert")}<span><b>${esc(n.title)}</b>${n.text ? ` — ${esc(n.text.replace(/^[^–-]*[–-]\s*/, ""))}` : ""}${n.restrict ? " Дотогава — само неотложни дейности." : ""} <a href="${esc(n.url)}" target="_blank" rel="noopener">съобщението ↗</a></span></div>`).join("") + `<div class="plan2"><div>
       <div class="plh up">${icon("cal")} ПРЕДСТОЯЩИ ЗА ${esc(CITY)}</div>` +
     (upMain.length ? `<ul class="plan-list">${upMain.map(li).join("")}</ul>`
       : `<div class="empty" style="padding:14px 10px">Няма обявени планирани прекъсвания за ${cityN} в следващите дни.</div>`) +
