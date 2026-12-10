@@ -48,6 +48,14 @@ jobs:
         if: steps.mon.outputs.skipped != 'true'
         continue-on-error: true
         run: python water.py --if-needed
+      - name: Съобщения на ЕРМ за плановите ремонти (на 6 ч)
+        if: steps.mon.outputs.skipped != 'true'
+        continue-on-error: true
+        run: python erm_news.py --if-needed
+      - name: Ток при ПС „Добри дол“ (водата за Арчар) — на ~1 час
+        if: steps.mon.outputs.skipped != 'true'
+        continue-on-error: true
+        run: python pump.py --if-needed
       - name: Отчет
         if: steps.mon.outputs.skipped != 'true'
         run: python report.py
