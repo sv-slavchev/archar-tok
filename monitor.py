@@ -9,7 +9,7 @@ import csv
 import json
 import os
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import requests
@@ -282,10 +282,34 @@ def minutes_since_last_run():
 NORMAL_MIN = 28   # без прекъсване: питаме сайта най-много веднъж на ~30 мин
 
 
+def in_planned_window(t=None):
+    """Тече ли (или предстои до 15 мин) обявено планирано прекъсване за селото по графика на ЕРМ.
+    ЕРМ често показва планираното на картата чак след началото (24.11: обявено 09:00, на картата 09:50),
+    затова през целия прозорец проверяваме на 15 мин, както при текущо прекъсване."""
+    city = os.environ.get("ERM_CITY", "АРЧАР").upper()
+    try:
+        with open(os.path.join(DATA, "planned.json"), encoding="utf-8") as f:
+            items = json.load(f).get("items", [])
+    except (OSError, ValueError):
+        return False
+    t = t or datetime.now(TZ).replace(tzinfo=None)
+    for i in items:
+        if city not in i.get("city", "").upper():
+            continue
+        try:
+            b = datetime.strptime(i["begin"], "%d.%m.%Y %H:%M")
+            e = datetime.strptime(i["end"], "%d.%m.%Y %H:%M")
+        except (KeyError, ValueError):
+            continue
+        if b - timedelta(minutes=15) <= t <= e + timedelta(hours=1):
+            return True
+    return False
+
+
 def main():
-    # --auto: пуска се на всеки 15 мин; пита сайта винаги, докато тече прекъсване,
-    # иначе само ако от последната проверка са минали поне NORMAL_MIN минути.
-    if "--auto" in sys.argv and not has_open(load()):
+    # --auto: пуска се на всеки 15 мин; пита сайта винаги, докато тече прекъсване или прозорец
+    # на обявено планирано прекъсване, иначе само ако от последната проверка са минали поне NORMAL_MIN минути.
+    if "--auto" in sys.argv and not has_open(load()) and not in_planned_window():
         m = minutes_since_last_run()
         if m is not None and m < NORMAL_MIN:
             print(f"Няма текущо прекъсване, последна проверка преди {m:.0f} мин — пропускам.")

@@ -293,6 +293,8 @@ def main():
         "incidents": out_inc,
         "water": water_block(),
         "pump": pump_block(),
+        # съобщения на ЕРМ, че спира/ограничава плановите ремонти (erm_news.py)
+        "erm_notices": (read_json(os.path.join(DATA, "erm_notice.json"), {}) or {}).get("notices", []),
     }
     os.makedirs(DOCS, exist_ok=True)
     with open(os.path.join(DOCS, "data.json"), "w", encoding="utf-8") as f:
