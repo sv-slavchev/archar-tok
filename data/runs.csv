@@ -795,3 +795,4 @@ checked_at,status,records
 10.12.2026 04:31,empty,0
 10.12.2026 05:01,empty,0
 10.12.2026 05:31,empty,0
+10.12.2026 06:01,error:http500,0
