@@ -1,6 +1,6 @@
 {
- "checked": "2026-12-17T15:31",
- "status": "ok",
+ "checked": "2026-12-17T21:31",
+ "status": "ConnectTimeout: HTTPSConnectionPool(host='ermzapad.bg', port=443): Max retries exceeded with url: /bg/ (Caused by ConnectTimeoutError(<HTTPSConnection(host='ermzapad.bg', port=443) at 0x7fce511ad790>,",
  "notices": [
   {
    "title": "ЕРМ Запад спира плановите ремонти по мрежата до 10 януари 2027 г.",
