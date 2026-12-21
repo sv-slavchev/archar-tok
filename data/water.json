@@ -718,7 +718,7 @@
  ],
  "status": {
   "vidin": {
-   "tried": "2026-12-21T04:46",
+   "tried": "2026-12-21T05:46",
    "ok": "2026-12-21T03:45",
    "error": "RuntimeError: ConnectTimeout",
    "last": 17
