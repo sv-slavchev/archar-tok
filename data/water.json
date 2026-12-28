@@ -718,9 +718,9 @@
  ],
  "status": {
   "vidin": {
-   "tried": "2026-12-28T16:45",
+   "tried": "2026-12-28T17:46",
    "ok": "2026-12-28T16:45",
-   "error": null,
+   "error": "RuntimeError: HTTP 403",
    "last": 17
   },
   "montana": {
