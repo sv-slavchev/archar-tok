@@ -718,9 +718,9 @@
  ],
  "status": {
   "vidin": {
-   "tried": "2026-12-30T16:31",
-   "ok": "2026-12-30T15:31",
-   "error": "RuntimeError: ConnectTimeout",
+   "tried": "2026-12-30T17:31",
+   "ok": "2026-12-30T17:31",
+   "error": null,
    "last": 17
   },
   "montana": {
