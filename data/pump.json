@@ -2,8 +2,8 @@
  "obstina": "MON24",
  "village": "ДОБРИ ДОЛ",
  "since": "2026-12-10 10:49",
- "checked": "2026-12-30 05:31",
- "status": "empty",
+ "checked": "2026-12-30 06:32",
+ "status": "error:ReadTimeout",
  "current": [],
  "history": [],
  "pump_tps": []
