@@ -1778,3 +1778,4 @@ checked_at,status,records
 30.12.2026 07:31,empty,0
 30.12.2026 08:01,empty,0
 30.12.2026 08:31,error:http500,0
+30.12.2026 09:02,error:ReadTimeout,0
