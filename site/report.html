@@ -73,12 +73,12 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const P = s => s ? new Date(s) : null, pad = n => String(n).padStart(2, "0");
 const fD = d => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`, fT = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const H = 3600e3, DAY = 864e5, BGN = 1.95583;
+const H = 3600e3, DAY = 864e5;
 const fH = h => { const m = Math.round(h * 60); return m < 60 ? `${m} мин` : `${Math.floor(m / 60)} ч${m % 60 ? " " + (m % 60) + " мин" : ""}`; };
 const title = s => s.toLowerCase().replace(/(^|[\s,.-])(\S)/g, (m, a, b) => a + b.toUpperCase()).replace(/ И /g, " и ");
 const MON = ["януари","февруари","март","април","май","юни","юли","август","септември","октомври","ноември","декември"];
-const penaltyLv = i => (i.ongoing || i.h <= 24) ? 0 : 30 + (i.h > 36 ? 20 * Math.ceil((i.h - 36) / 12) : 0);
-const eur = lv => (lv / BGN).toFixed(2).replace(".", ",");
+const penaltyEur = i => (i.ongoing || i.h <= 24) ? 0 : 15.34 + (i.h > 36 ? 10.23 * Math.ceil((i.h - 36) / 12) : 0);
+const eur = x => x.toFixed(2).replace(".", ",");
 function noticeCheck(i) {
   if (!i.planned || !D.planned_since) return null;
   if (i.b < new Date(+P(D.planned_since) + 2 * DAY)) return null;
@@ -128,7 +128,7 @@ function render() {
   const hrs = all.reduce((s, i) => s + i.h, 0), longest = all.reduce((a, i) => !a || i.h > a.h ? i : a, null);
   const nTp = TPS.length || 1, whole = all.filter(i => i.tps.length >= Math.ceil(nTp * .85)).length;
   const over24 = all.filter(i => i.h > 24), over8 = all.filter(i => !i.planned && i.h > 8);
-  const pen = all.reduce((s, i) => s + penaltyLv(i), 0);
+  const pen = all.reduce((s, i) => s + penaltyEur(i), 0);
   const uw = u.filter(i => i.w), calm = uw.filter(i => !i.w.bad).length;
   const days = Math.max(1, Math.round((Math.min(to, NOW) - from) / DAY));
   const cityName = title(D.city);
@@ -153,7 +153,7 @@ function render() {
 
   const rows = L.map((i, k) => {
     const flags = [];
-    if (i.h > 24) flags.push(`над 24 ч: ${penaltyLv(i)} лв.`);
+    if (i.h > 24) flags.push(`над 24 ч: ${eur(penaltyEur(i))} €`);
     else if (!i.planned && i.h > 8) flags.push("над 8 ч");
     if (i.delay != null && i.delay > 15) flags.push(`+${fH(i.delay / 60)}`);
     if (i.ch && i.ch.length) flags.push(`краят сменян ${i.ch.length}×`);
@@ -189,7 +189,7 @@ function render() {
     <tr><td>Над 24 часа</td><td>${over24.length}</td></tr>
     <tr><td>Планирани „в част от селото“, спрели цялото</td><td>${all.filter(i => widerThanPlanned(i, nTp)).length}</td></tr>
     <tr><td>Планирани без 48 ч предизвестие</td><td>${(() => { const n = all.map(noticeCheck).filter(Boolean); return n.length ? n.filter(x => x.late || x.missing).length + " от " + n.length : "—"; })()}</td></tr>
-    <tr><td>Ориентировъчна неустойка на клиент**</td><td>${pen} лв. (${eur(pen)} €)</td></tr>
+    <tr><td>Ориентировъчна неустойка на клиент**</td><td>${eur(pen)} €</td></tr>
     <tr><td>Средно прекъсвания на 30 дни</td><td>${(all.length / days * 30).toFixed(1).replace(".", ",")}</td></tr>
     ${S ? `<tr><td>Реални спирания по датчика в селото†</td><td>${SO.length}</td></tr>
     <tr><td>&nbsp;&nbsp;от тях необявени от ЕРМ</td><td>${SOu.length}</td></tr>
@@ -251,7 +251,7 @@ function render() {
   <ul class="rules note" style="font-size:10pt;color:var(--ink)">
     <li>Планираните прекъсвания се обявяват най-малко 48 часа предварително (чл. 22, ал. 3 и чл. 50).</li>
     <li>При авария възстановяването започва до 4 часа извън града след сигнал; при очаквана продължителност над 8 часа засегнатите се уведомяват (чл. 22, ал. 5).</li>
-    <li>„Авария“ = непланирано прекъсване. Без ток над 24 часа по вина на ЕРМ — неустойка 30 лв.; над 36 часа — допълнително 20 лв. за всеки започнал период от 12 часа (чл. 58).</li>
+    <li>„Авария“ = непланирано прекъсване. Без ток над 24 часа по вина на ЕРМ — неустойка 15,34 €; над 36 часа — допълнително 10,23 € за всеки започнал период от 12 часа (чл. 58).</li>
     <li>Неустойка не се дължи при непреодолима сила/обстоятелства извън контрола на ЕРМ (чл. 49, 60) и при планирани прекъсвания до 24 часа (чл. 60, ал. 2).</li>
   </ul>
   <p class="note">Източник: Общи условия на договорите за използване на електроразпределителната мрежа на ЕРМ Запад, одобрени с Решение ОУ-2/04.06.2021 г. на КЕВР — ${OU_URL}</p>
@@ -259,7 +259,7 @@ function render() {
   <h2>4. Методика</h2>
   <p class="note">Данните са събрани автоматично от публичната справка за аварии и планирани ремонти на ЕРМ Запад (info.ermzapad.bg) с проверка на всеки 15–30 минути от ${D.first_check ? fD(P(D.first_check)) : "—"}. Началото и обявеният край са според ЕРМ; *** краят е моментът, в който прекъсването изчезва от справката (точност ± половин интервал между проверките). Прекъсвания, непубликувани от ЕРМ, не са включени.
   * „Спокойно време“: от 2 ч преди до 1 ч след началото няма пориви ≥ ${D.thresholds.gust} км/ч, валеж ≥ ${D.thresholds.rain} мм, сняг или гръмотевици (Open-Meteo).
-  **** „+X мин“ = токът е дошъл толкова по-късно от първоначално обявения от ЕРМ час. ** Сума по чл. 58 за един клиент от засегнатите трафопостове, ако прекъсването е по вина на ЕРМ; в евро по фиксирания курс 1,95583. Справката не е правна консултация.</p>
+  **** „+X мин“ = токът е дошъл толкова по-късно от първоначално обявения от ЕРМ час. ** Сума по чл. 58 за един клиент от засегнатите трафопостове, ако прекъсването е по вина на ЕРМ. Справката не е правна консултация.</p>
 
   <div class="letter">
     <p class="noprint note" style="margin-top:0">Чернова на писмо — полетата в жълто се редактират директно тук, после „Печат / Запази като PDF“. Справката по-горе се прилага към писмото.</p>
@@ -269,7 +269,7 @@ function render() {
       адрес: с. ${esc(cityName)}, ул. <span contenteditable>[улица]</span> № <span contenteditable>[№]</span>, тел. <span contenteditable>[телефон]</span></p>
     <p contenteditable>Уважаеми господи,</p>
     <p contenteditable>В периода ${fD(from)} – ${fD(to > NOW ? NOW : to)} електрозахранването в с. ${esc(cityName)}${tp ? ` (трафопост ${esc(tp)})` : ""} е прекъсвано ${all.length} пъти, от които ${u.length} непланирано, с обща продължителност ${fH(hrs)}${uw.length ? `; ${calm} от непланираните прекъсвания са станали при спокойно време, без силен вятър, валеж или буря` : ""}. Подробна справка по дати и часове е приложена.</p>
-    ${badList.length ? `<p contenteditable>${over24.length ? `При ${over24.length} от прекъсванията останахме без ток повече от 24 часа (${over24.map(i => fD(i.b)).join(", ")}). На основание чл. 58 от Общите условия моля да ми бъде изплатена дължимата неустойка (ориентировъчно ${pen} лв.).` : `${over8.length} от непланираните прекъсвания са продължили над 8 часа (${over8.map(i => fD(i.b)).join(", ")}).`}</p>` : ""}
+    ${badList.length ? `<p contenteditable>${over24.length ? `При ${over24.length} от прекъсванията останахме без ток повече от 24 часа (${over24.map(i => fD(i.b)).join(", ")}). На основание чл. 58 от Общите условия моля да ми бъде изплатена дължимата неустойка (ориентировъчно ${eur(pen)} €).` : `${over8.length} от непланираните прекъсвания са продължили над 8 часа (${over8.map(i => fD(i.b)).join(", ")}).`}</p>` : ""}
     ${SOu.length ? `<p contenteditable>Освен публикуваните прекъсвания, в същия период токът е спирал още ${SOu.length} пъти${SOu.length ? ` (${[...new Set(SOu.map(o => fD(o.b)))].join(", ")})` : ""}, без това да е отразено в справката за аварии и планирани ремонти на сайта на ЕРМ Запад — по данни от измервателно устройство в селото, приложени към справката. Много от тези спирания са кратки, но повтарящи се и могат да повредят електроуредите.</p>` : ""}
     ${S && sLoDays.length ? `<p contenteditable>Измерванията показват и ниско напрежение: в ${sLoDays.length} ${sLoDays.length === 1 ? "ден" : "дни"} 10-минутното средно напрежение е падало под 207 V (най-ниско ${fV(sMin10)} V), което е извън допустимото по БДС EN 50160 (230 V ± 10%). Моля да бъде извършено измерване на качеството на напрежението на моя адрес и да бъдат предприети мерки за привеждането му в норма.</p>` : ""}
     <p contenteditable>Моля да ми предоставите информация за причините за честите прекъсвания и за мерките, които ще бъдат предприети за подобряване на захранването в района, в срока по чл. 66 от Общите условия.</p>
