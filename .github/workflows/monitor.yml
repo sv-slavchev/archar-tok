@@ -22,8 +22,8 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: pip install requests shapely pypdf
@@ -71,5 +71,12 @@ jobs:
           git config user.name "outage-bot"
           git config user.email "outage-bot@users.noreply.github.com"
           git add data docs
-          git diff --cached --quiet || git commit -m "Проверка $(TZ=Europe/Sofia date '+%d.%m.%Y %H:%M')"
-          git push
+          git diff --cached --quiet && exit 0
+          git commit -m "Проверка $(TZ=Europe/Sofia date '+%d.%m.%Y %H:%M')"
+          # ако междувременно някой е качил файлове в хранилището, първо ги взимаме и тогава записваме
+          for i in 1 2 3; do
+            git pull --rebase --quiet origin main && git push && exit 0
+            git rebase --abort 2>/dev/null || true
+            sleep $((i * 5))
+          done
+          exit 1
