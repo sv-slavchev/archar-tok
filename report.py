@@ -348,6 +348,7 @@ def main():
         "pump": pump_block(),
         "sensor": sensor_block(out_inc),
         "erm_health": erm_health(runs),
+        "telegram": (read_json(os.path.join(DATA, "notify_config.json"), {}) or {}).get("channel"),
         # съобщения на ЕРМ, че спира/ограничава плановите ремонти (erm_news.py)
         "erm_notices": (read_json(os.path.join(DATA, "erm_notice.json"), {}) or {}).get("notices", []),
     }
