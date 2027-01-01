@@ -224,6 +224,45 @@ def water_block():
     }
 
 
+
+def sensor_block(incidents):
+    """Датчикът в селото (sensor.py): последно измерване, 10-минутно напрежение, засечени спирания."""
+    cfg = read_json(os.path.join(DATA, "sensor_config.json"), None)
+    if not cfg or not cfg.get("channel"):
+        return None
+    st = read_json(os.path.join(DATA, "sensor.json"), {}) or {}
+    since = cfg.get("since") if cfg.get("mode") == "live" else None
+    ten = [r for r in read_csv(os.path.join(DATA, "sensor_10min.csv")) if not since or r["начало (местно време)"] >= since]
+    # по дни: мин/средно/макс и колко 10-минутни интервала са извън нормата 207–253 V (БДС EN 50160)
+    days = {}
+    for r in ten:
+        try:
+            v, mn, mx = float(r["V средно"]), float(r["V мин"]), float(r["V макс"])
+        except (KeyError, ValueError):
+            continue
+        d = days.setdefault(r["начало (местно време)"][:10], {"n": 0, "s": 0.0, "mn": 999.0, "mx": 0.0, "lo": 0, "hi": 0, "amn": 999.0})
+        d["n"] += 1; d["s"] += v; d["mn"] = min(d["mn"], mn); d["mx"] = max(d["mx"], mx); d["amn"] = min(d["amn"], v)
+        d["lo"] += v < 207; d["hi"] += v > 253
+    daily = [{"d": k, "n": x["n"], "avg": round(x["s"] / x["n"], 1), "min": x["mn"], "max": x["mx"], "avg_min": x["amn"],
+              "lo": x["lo"], "hi": x["hi"]} for k, x in sorted(days.items())]
+    recent = [[r["начало (местно време)"].replace(" ", "T"), float(r["V средно"]), float(r["V мин"]), float(r["V макс"])]
+              for r in ten[-72 * 6:]]                                   # последните ~72 ч
+    tp = cfg.get("tp")      # трафопостът на датчика (ако е известен) — тогава се търси прекъсване точно на него
+    main_inc = [(dt(i["b"].replace("T", " ")), dt((i.get("e") or i["b"]).replace("T", " ")) if not i.get("ongoing") else datetime.now())
+                for i in incidents if CITY in (i.get("city") or "").upper() and i.get("b")
+                and (not tp or tp in (i.get("tps") or []))]
+    outs = []
+    for r in read_csv(os.path.join(DATA, "sensor_outages.csv")):
+        off, on = r["последен сигнал преди спирането"], r["токът дойде"]
+        if since and on < since:            # since може да е дата или „ГГГГ-ММ-ДД ЧЧ:ММ“
+            continue
+        a, b = datetime.strptime(off, "%Y-%m-%d %H:%M:%S"), datetime.strptime(on, "%Y-%m-%d %H:%M:%S")
+        erm = any(x and y and x - timedelta(minutes=20) <= b and a <= y + timedelta(minutes=20) for x, y in main_inc)
+        outs.append({"off": off.replace(" ", "T"), "on": on.replace(" ", "T"), "sec": int(r["най-много сек без ток"]), "erm": erm})
+    return {"channel": cfg["channel"], "mode": cfg.get("mode", "test"), "since": since, "place": cfg.get("place", ""), "tp": cfg.get("tp"),
+            "checked": iso(dt(st.get("checked"))) if st.get("checked") else None, "status": st.get("status"),
+            "last": st.get("last"), "daily": daily, "recent": recent, "outages": outs}
+
 def main():
     now = datetime.now(TZ).replace(tzinfo=None, second=0, microsecond=0)
     rows = read_csv(os.path.join(DATA, "outages.csv"))
@@ -293,6 +332,7 @@ def main():
         "incidents": out_inc,
         "water": water_block(),
         "pump": pump_block(),
+        "sensor": sensor_block(out_inc),
         # съобщения на ЕРМ, че спира/ограничава плановите ремонти (erm_news.py)
         "erm_notices": (read_json(os.path.join(DATA, "erm_notice.json"), {}) or {}).get("notices", []),
     }
