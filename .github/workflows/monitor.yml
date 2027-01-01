@@ -1,7 +1,9 @@
 name: Проверка за прекъсвания
 
 on:
-  # Основният таймер е външен (cron-job.org) — пуска това на всеки 15 мин с mode=auto.
+  # Основният таймер е външен (cron-job.org) — пуска това на всеки 5 мин с mode=auto.
+  # Всеки път: бърза проба на датчика в селото (ThingSpeak). Сайтът на ЕРМ се пита на ~30 мин
+  # (на ~15 при прекъсване) — или веднага, ако датчикът покаже, че токът е спрял / дошъл.
   # Графикът на GitHub остава само като резерва (той често закъснява с часове).
   schedule:
     - cron: "*/15 * * * *"
@@ -27,8 +29,16 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install requests shapely pypdf
+      - name: Бърза проба на датчика в селото
+        id: probe
+        continue-on-error: true
+        env:
+          THINGSPEAK_READ_KEY: ${{ secrets.THINGSPEAK_READ_KEY }}
+        run: python sensor.py --probe
       - name: Проверка на сайта
         id: mon
+        env:
+          SENSOR_EVENT: ${{ steps.probe.outputs.event }}
         run: |
           if [ "${{ inputs.mode }}" = "force" ]; then
             python monitor.py
@@ -61,7 +71,7 @@ jobs:
         continue-on-error: true
         env:
           THINGSPEAK_READ_KEY: ${{ secrets.THINGSPEAK_READ_KEY }}
-        run: python sensor.py --if-needed
+        run: python sensor.py
       - name: Отчет
         if: steps.mon.outputs.skipped != 'true'
         run: python report.py
