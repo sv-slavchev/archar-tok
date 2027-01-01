@@ -65,6 +65,12 @@ jobs:
       - name: Отчет
         if: steps.mon.outputs.skipped != 'true'
         run: python report.py
+      - name: Известия в Telegram
+        if: steps.mon.outputs.skipped != 'true'
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: python notify.py
       - name: Запис на данните
         if: steps.mon.outputs.skipped != 'true'
         run: |
