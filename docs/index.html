@@ -431,6 +431,10 @@ h1{font-size:clamp(26px,5vw,38px);line-height:1.08;margin:12px 0 4px;font-weight
 .cmp.w .row{grid-template-columns:1fr 90px 28px}
 .cmp.w .fill{background:var(--water);opacity:.85}
 @media(max-width:900px){.wgrid{grid-template-columns:1fr}}
+.tgbar{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:10px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:14px}
+.tgbar:hover{border-color:var(--accent)}.tgbar .i{color:var(--accent);flex:none}.tgbar>span:nth-child(2){flex:1;min-width:0}
+.tgbar .go{font-weight:800;color:var(--accent);white-space:nowrap}
+@media(max-width:560px){.tgbar .muted{display:none}}
 .rbars{display:grid;gap:6px;margin-top:6px}
 .rrow{display:grid;grid-template-columns:110px 1fr 1fr;gap:8px;align-items:center;font-size:12.5px}
 .rrow .rl{color:var(--ink-2);font-variant-numeric:tabular-nums}
@@ -766,6 +770,7 @@ function buildLayout() {
       <div id="water" role="tabpanel" aria-labelledby="bt-voda"></div>
     </div>
     <div id="upcoming"></div>
+    ${D.telegram ? `<a class="tgbar" href="https://t.me/${esc(D.telegram.replace(/^@/, ""))}" target="_blank" rel="noopener">${icon("alert")}<span><b>Известия в Telegram</b><span class="muted"> — спрян ток, планирано за утре, вода, ниско напрежение</span></span><span class="go">Абонирай се ›</span></a>` : ""}
     <section class="card" id="c-addr"><div class="hd"><h3><span class="ic">${icon("home")}</span>Моят адрес</h3>
       <span class="muted small" id="addr-upd"></span></div>
       <form class="addr-form" id="addr-form" autocomplete="off">
@@ -1282,34 +1287,34 @@ function renderPlanned() {
 }
 
 /* ---------------- норми (Общи условия на ЕРМ Запад, одобрени с Решение ОУ-2/04.06.2021 на КЕВР) ---------------- */
-const BGN = 1.95583;
 const OU_URL = "https://ermzapad.bg/bg/zakonova-ramka/obshi-usloviya/za-dogovori-za-izpolzvane-na-elektrorazpredelitelnata-mrezha/";
-function penaltyLv(i) {                      // чл. 58: над 24 ч → 30 лв; над 36 ч → +20 лв за всеки започнали 12 ч
+function penaltyEur(i) {                     // чл. 58: над 24 ч → 15,34 €; над 36 ч → +10,23 € за всеки започнали 12 ч
   if (i.ongoing || i.h <= 24) return 0;
-  return 30 + (i.h > 36 ? 20 * Math.ceil((i.h - 36) / 12) : 0);
+  return 15.34 + (i.h > 36 ? 10.23 * Math.ceil((i.h - 36) / 12) : 0);
 }
-const money = lv => `${lv} лв. <span class="muted">(${(lv / BGN).toFixed(2).replace(".", ",")} €)</span>`;
+const eurS = x => x.toFixed(2).replace(".", ",");
+const money = x => `${eurS(x)} €`;
 function renderNorms() {
   const body = $("#c-norms .body"), L = inPeriod(MAIN);
   const over24 = L.filter(i => i.h > 24), over8 = L.filter(i => !i.planned && i.h > 8);
-  const pen = L.reduce((s, i) => s + penaltyLv(i), 0);
+  const pen = L.reduce((s, i) => s + penaltyEur(i), 0);
   const nchk = L.map(noticeCheck).filter(Boolean), late = nchk.filter(n => n.late || n.missing).length;
   const tile = (v, lab, d, bad) => `<div class="kpi" style="box-shadow:none"><div class="v num" style="${bad ? "color:var(--bad)" : ""}">${v}</div><div class="k" style="margin-top:4px">${lab}</div><div class="d">${d}</div></div>`;
   body.innerHTML = `<div class="kpis" style="margin-top:0">
       ${tile(over24.length, "прекъсвания над 24 часа", "основание за неустойка по чл. 58", over24.length)}
       ${tile(over8.length, "непланирани над 8 часа", "ЕРМ трябва да уведоми засегнатите (чл. 22, ал. 5)", over8.length)}
-      ${tile(pen ? money(pen) : "0 лв.", "ориентировъчна неустойка", "сбор за един клиент, засегнат от всички тях", pen)}
+      ${tile(pen ? money(pen) : "0 €", "ориентировъчна неустойка", "сбор за един клиент, засегнат от всички тях", pen)}
       ${tile(nchk.length ? `${late}<small>от ${nchk.length}</small>` : "—", "планирани без 48 ч предизвестие", nchk.length ? "обявени по-късно или липсващи в графика (чл. 22, ал. 3)" : "следи се от " + (D.planned_since ? fDY(P(D.planned_since)) : "—"), late)}
     </div>
     <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">Какво казват правилата</summary>
     <ul class="small" style="color:var(--ink-2);margin:8px 0 0;padding-left:18px;line-height:1.6">
       <li><b>Планирани прекъсвания</b> се обявяват най-малко <b>48 часа</b> предварително — на сайта на ЕРМ, в медиите или по друг подходящ начин (чл. 22, ал. 3; чл. 50).</li>
       <li>При авария ЕРМ започва възстановяване до <b>2 часа</b> в града и до <b>4 часа</b> извън града след сигнал; ако ще продължи над <b>8 часа</b>, уведомява засегнатите (чл. 22, ал. 5).</li>
-      <li>Ако клиентът остане без ток <b>над 24 часа</b> по вина на ЕРМ — неустойка <b>30 лв.</b>; над <b>36 часа</b> — още <b>20 лв.</b> за всеки започнал период от 12 часа (чл. 58).</li>
+      <li>Ако клиентът остане без ток <b>над 24 часа</b> по вина на ЕРМ — неустойка <b>15,34 €</b>; над <b>36 часа</b> — още <b>10,23 €</b> за всеки започнал период от 12 часа (чл. 58).</li>
       <li>Неустойка не се дължи при непреодолима сила и обстоятелства извън контрола на ЕРМ (чл. 49, 60) и при планирани прекъсвания до 24 часа.</li>
       <li>Претенции за вреди: писмено уведомление до 5 дни (чл. 64); ЕРМ отговаря на жалби до 30 дни (чл. 66).</li>
     </ul>
-    <p class="note">Източник: <a href="${OU_URL}" target="_blank" rel="noopener">Общи условия на договорите за използване на електроразпределителната мрежа на ЕРМ Запад</a> (Решение ОУ-2/04.06.2021 на КЕВР). Сумите в ОУ са в лева; в евро — по фиксирания курс 1,95583. Това е ориентир, а не правна консултация. Общите условия не определят максимален брой прекъсвания за един клиент годишно.</p></details>`;
+    <p class="note">Източник: <a href="${OU_URL}" target="_blank" rel="noopener">Общи условия на договорите за използване на електроразпределителната мрежа на ЕРМ Запад</a> (Решение ОУ-2/04.06.2021 на КЕВР). Това е ориентир, а не правна консултация. Общите условия не определят максимален брой прекъсвания за един клиент годишно.</p></details>`;
 }
 
 /* ---------------- исторически данни (Б. Юруков, зима 2022/23) ---------------- */
@@ -1757,7 +1762,7 @@ function renderList() {
     const ncChip = nc ? (nc.missing ? `<span class="chip bad">не е в графика на ЕРМ</span>` : nc.late ? `<span class="chip bad">обявено ~${Math.round(nc.hours)} ч предварително</span>` : `<span class="chip good">обявено ~${Math.round(nc.hours)} ч предварително</span>`) : "";
     const later = (i.ch || []).filter((c, k, a) => P(c[1]) > (k ? P(a[k - 1][1]) : i.exp0 || P(c[1])));
     const chChip = i.ch && i.ch.length ? `<span class="chip ${later.length ? "bad" : ""}" data-tip="${esc("<b>Промени в обявения край</b><br>" + (i.exp0 ? "първо: " + fT(i.exp0) + "<br>" : "") + i.ch.map(c => fT(P(c[0])) + " → " + fT(P(c[1]))).join("<br>"))}">краят сменян ${i.ch.length}×</span>` : "";
-    const pl = penaltyLv(i) ? `<span class="chip live">над 24 ч · неустойка ${penaltyLv(i)} лв.</span>` : (!i.planned && i.h > 8 ? `<span class="chip bad">над 8 ч</span>` : "");
+    const pl = penaltyEur(i) ? `<span class="chip live">над 24 ч · неустойка ${eurS(penaltyEur(i))} €</span>` : (!i.planned && i.h > 8 ? `<span class="chip bad">над 8 ч</span>` : "");
     const po = i.planned && i.main ? (() => { const p = planFor(i); return p ? planOutcome(p) : null; })() : null;
     const wide = po && po.wider ? `<span class="chip bad" data-tip="${esc(`ЕРМ обяви прекъсването за <b>част от селото</b>, а реално са спрели ${po.s.k} от ${po.s.n} трафопоста`)}">обявено частично → цялото село</span>` : "";
     const dl = i.delay != null && Math.abs(i.delay) > 10 ? `<span class="chip ${i.delay > 0 ? "bad" : ""}">${i.delay > 0 ? "+" + fH(i.delay / 60) + " след обявеното" : fH(-i.delay / 60) + " по-рано"}</span>` : "";
@@ -2009,6 +2014,7 @@ function voltChart(el, rows) {
 function renderFoot() {
   const f = P(D.first_check);
   $("#foot").innerHTML = `<h4>Как се събират данните</h4><ul>
+    ${D.telegram ? `<li>Известия: Telegram канал <a href="https://t.me/${esc(D.telegram.replace(/^@/, ""))}" target="_blank" rel="noopener">${esc(D.telegram)}</a> — публикува се автоматично при всяка проверка, ако има ново събитие.</li>` : ""}
     <li>Скрипт проверява картата с прекъсвания на ЕРМ Запад на всеки 30 минути, а докато тече прекъсване — на всеки 15. Наблюдение от ${f ? fDY(f) : "—"}; успешни проверки: ${D.checks.ok} от ${D.checks.total}.</li>
     <li>Краят на прекъсването е моментът, в който то изчезва от сайта на ЕРМ (± половин интервал между проверките). Много кратки прекъсвания може да не бъдат засечени.</li>
     <li>Включени са само прекъсванията, публикувани от ЕРМ. „Цялото село“ = засегнати поне 85% от известните ${MAIN_TPS.length} трафопоста в ${esc(title(D.city))}.</li>
