@@ -132,6 +132,19 @@ function render() {
   const uw = u.filter(i => i.w), calm = uw.filter(i => !i.w.bad).length;
   const days = Math.max(1, Math.round((Math.min(to, NOW) - from) / DAY));
   const cityName = title(D.city);
+  // датчик в селото: реални спирания и напрежение (само в истински режим)
+  const S = D.sensor && D.sensor.mode === "live" ? D.sensor : null;
+  const SO = S ? S.outages.map(o => ({...o, a: P(o.off), b: P(o.on)})).filter(o => o.b >= from && o.a <= to) : [];
+  const SOu = SO.filter(o => !o.erm);
+  const SD = S ? S.daily.filter(d => { const x = P(d.d + "T12:00"); return x >= from && x <= to; }) : [];
+  const sN = SD.reduce((a, d) => a + d.n, 0), sBad = SD.reduce((a, d) => a + d.lo + d.hi, 0);
+  const sAvg = sN ? SD.reduce((a, d) => a + d.avg * d.n, 0) / sN : null, sMin10 = SD.length ? Math.min(...SD.map(d => d.avg_min)) : null;
+  const sMin = SD.length ? Math.min(...SD.map(d => d.min)) : null, sOk = sN ? 100 * (1 - sBad / sN) : null;
+  const sLoDays = SD.filter(d => d.lo);
+  const fV = v => v == null ? "—" : (Math.round(v * 10) / 10).toString().replace(".", ",");
+  const fSec = x => x < 90 ? `до ${x} сек` : fH(x / 3600);
+  const sTp = S && S.tp ? ` (трафопост ${esc(S.tp)})` : "";
+  const sFrom = S && S.since ? P(S.since.replace(" ", "T")) : null;
   const scopeTxt = tp ? `трафопост ${esc(tp)}${D.addr && D.addr[tp] ? " (ул. " + Object.keys(D.addr[tp]).map(title).map(esc).join(", ") + ")" : ""}` : `цялото село (${nTp} трафопоста)`;
 
   // по месеци
@@ -178,6 +191,9 @@ function render() {
     <tr><td>Планирани без 48 ч предизвестие</td><td>${(() => { const n = all.map(noticeCheck).filter(Boolean); return n.length ? n.filter(x => x.late || x.missing).length + " от " + n.length : "—"; })()}</td></tr>
     <tr><td>Ориентировъчна неустойка на клиент**</td><td>${pen} лв. (${eur(pen)} €)</td></tr>
     <tr><td>Средно прекъсвания на 30 дни</td><td>${(all.length / days * 30).toFixed(1).replace(".", ",")}</td></tr>
+    ${S ? `<tr><td>Реални спирания по датчика в селото†</td><td>${SO.length}</td></tr>
+    <tr><td>&nbsp;&nbsp;от тях необявени от ЕРМ</td><td>${SOu.length}</td></tr>
+    <tr><td>Напрежение в нормата 207–253 V†</td><td>${sOk == null ? "—" : sOk.toFixed(1).replace(".", ",") + "% от времето"}</td></tr>` : ""}
   </table></div>
   ${Object.keys(months).length > 1 ? `<table style="margin-top:12px"><tr><th>Месец</th><th class="n">Прекъсвания</th><th class="n">от тях непланирани</th><th class="n">Без ток</th></tr>
     ${Object.entries(months).sort().map(([k, v]) => `<tr><td>${MON[+k.slice(5) - 1]} ${k.slice(0, 4)}</td><td class="n">${v.n}</td><td class="n">${v.u}</td><td class="n">${fH(v.h)}</td></tr>`).join("")}</table>` : ""}
@@ -185,6 +201,19 @@ function render() {
   <h2>2. Списък на прекъсванията${incl !== "all" ? ` (${incl === "u" ? "само непланирани" : "само над 8 ч / 24 ч"})` : ""}</h2>
   ${L.length ? `<table><tr><th class="n">№</th><th>Дата</th><th class="n">Начало</th><th class="n">Край***</th><th class="n">Продълж.</th><th>Вид</th><th class="n">ТП</th><th>Време*</th><th>Бележка****</th></tr>${rows}</table>`
     : `<p class="empty">Няма прекъсвания в избрания период.</p>`}
+
+  ${S ? `<h2>2а. Реални спирания, засечени от датчика в селото${sTp}</h2>
+  ${SO.length ? `<p>За периода датчикът е засякъл <b>${SO.length}</b> спирания на тока, от които <b>${SOu.length}</b> не са публикувани в справката на ЕРМ Запад${SO.length ? ` (общо до ${fH(SO.reduce((a, o) => a + o.sec, 0) / 3600)} без ток)` : ""}.</p>
+  <table><tr><th class="n">№</th><th>Дата</th><th class="n">Последен сигнал преди спирането</th><th class="n">Токът дойде</th><th class="n">Без ток</th><th>В справката на ЕРМ</th></tr>
+  ${SO.map((o, k) => `<tr><td class="n">${k + 1}</td><td style="white-space:nowrap">${fD(o.b)}</td><td class="n">${fT(o.a)}</td><td class="n">${fT(o.b)}:${pad(o.b.getSeconds())}</td><td class="n">${fSec(o.sec)}</td><td class="${o.erm ? "note2" : "flag"}">${o.erm ? "да" : "не — необявено"}</td></tr>`).join("")}</table>`
+    : `<p class="empty">Датчикът не е засякъл спирания в избрания период${sFrom && sFrom > from ? ` (работи от ${fD(sFrom)})` : ""}.</p>`}
+
+  <h2>2б. Напрежение, измерено в селото${sTp}</h2>
+  ${SD.length ? `<p>Измерено в ${SD.length} ${SD.length === 1 ? "ден" : "дни"}: средно <b>${fV(sAvg)} V</b>, най-ниско 10-минутно средно <b>${fV(sMin10)} V</b>, най-ниска моментна стойност <b>${fV(sMin)} V</b>. Извън нормата 207–253 V са <b>${sBad}</b> от ${sN} десетминутни интервала (${(100 - sOk).toFixed(1).replace(".", ",")}% от времето; стандартът допуска до 5% за седмица)${sLoDays.length ? `; под 207 V в ${sLoDays.length} ${sLoDays.length === 1 ? "ден" : "дни"}` : ""}.</p>
+  <table><tr><th>Дата</th><th class="n">Средно, V</th><th class="n">Най-ниско 10 мин, V</th><th class="n">Моментно мин., V</th><th class="n">Макс., V</th><th class="n">Под 207 V</th></tr>
+  ${SD.slice(-62).map(d => `<tr><td>${fD(P(d.d + "T12:00"))}</td><td class="n">${fV(d.avg)}</td><td class="n ${d.avg_min < 207 ? "flag" : ""}">${fV(d.avg_min)}</td><td class="n ${d.min < 207 ? "flag" : ""}">${fV(d.min)}</td><td class="n">${fV(d.max)}</td><td class="n ${d.lo ? "flag" : ""}">${d.lo ? fH(d.lo / 6) : "—"}</td></tr>`).join("")}</table>`
+    : `<p class="empty">Няма измервания в избрания период${sFrom ? ` (датчикът работи от ${fD(sFrom)})` : ""}.</p>`}
+  <p class="note">† Датчик: смарт контакт без батерия в обикновен контакт в селото${sTp}; мери напрежението на всеки 10 сек и праща данни всяка минута. При спрян ток изгасва, а при идването му тръгва отначало — така се засичат и спирания от няколко секунди. Началото е след последния сигнал (до 1 мин по-късно), часът на идване е точен до секунди. „Необявено“ = в справката на ЕРМ няма прекъсване в селото ±30 мин от това време. Норма за напрежението: 230 V ± 10% (207–253 V) за 95% от 10-минутните средни стойности за седмица (БДС EN 50160). Измерено е в един контакт; стойностите са ориентировъчни (точност около ±1%) и не заменят официално измерване.</p>` : ""}
 
   ${(() => {
     // обявените аварии на водата (ВиК Видин) — за цялото село, независимо от трафопоста
@@ -241,6 +270,8 @@ function render() {
     <p contenteditable>Уважаеми господи,</p>
     <p contenteditable>В периода ${fD(from)} – ${fD(to > NOW ? NOW : to)} електрозахранването в с. ${esc(cityName)}${tp ? ` (трафопост ${esc(tp)})` : ""} е прекъсвано ${all.length} пъти, от които ${u.length} непланирано, с обща продължителност ${fH(hrs)}${uw.length ? `; ${calm} от непланираните прекъсвания са станали при спокойно време, без силен вятър, валеж или буря` : ""}. Подробна справка по дати и часове е приложена.</p>
     ${badList.length ? `<p contenteditable>${over24.length ? `При ${over24.length} от прекъсванията останахме без ток повече от 24 часа (${over24.map(i => fD(i.b)).join(", ")}). На основание чл. 58 от Общите условия моля да ми бъде изплатена дължимата неустойка (ориентировъчно ${pen} лв.).` : `${over8.length} от непланираните прекъсвания са продължили над 8 часа (${over8.map(i => fD(i.b)).join(", ")}).`}</p>` : ""}
+    ${SOu.length ? `<p contenteditable>Освен публикуваните прекъсвания, в същия период токът е спирал още ${SOu.length} пъти${SOu.length ? ` (${[...new Set(SOu.map(o => fD(o.b)))].join(", ")})` : ""}, без това да е отразено в справката за аварии и планирани ремонти на сайта на ЕРМ Запад — по данни от измервателно устройство в селото, приложени към справката. Много от тези спирания са кратки, но повтарящи се и могат да повредят електроуредите.</p>` : ""}
+    ${S && sLoDays.length ? `<p contenteditable>Измерванията показват и ниско напрежение: в ${sLoDays.length} ${sLoDays.length === 1 ? "ден" : "дни"} 10-минутното средно напрежение е падало под 207 V (най-ниско ${fV(sMin10)} V), което е извън допустимото по БДС EN 50160 (230 V ± 10%). Моля да бъде извършено измерване на качеството на напрежението на моя адрес и да бъдат предприети мерки за привеждането му в норма.</p>` : ""}
     <p contenteditable>Моля да ми предоставите информация за причините за честите прекъсвания и за мерките, които ще бъдат предприети за подобряване на захранването в района, в срока по чл. 66 от Общите условия.</p>
     <p>Приложение: Справка за прекъсванията за периода.</p>
     <p style="display:flex;justify-content:space-between;margin-top:28px"><span>Дата: ${today}</span><span>Подпис: ……………………</span></p>
