@@ -431,6 +431,25 @@ h1{font-size:clamp(26px,5vw,38px);line-height:1.08;margin:12px 0 4px;font-weight
 .cmp.w .row{grid-template-columns:1fr 90px 28px}
 .cmp.w .fill{background:var(--water);opacity:.85}
 @media(max-width:900px){.wgrid{grid-template-columns:1fr}}
+.vgrid{display:grid;grid-template-columns:minmax(220px,.8fr) 2fr;gap:20px;align-items:start}
+.vgrid .wk{grid-template-columns:1fr 1fr}
+.vst{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--ink-2);margin-bottom:12px}
+.vst .led{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:none}.vst .led.off{background:var(--warn)}
+.vtest{font-size:13px;padding:8px 12px;border-radius:10px;margin-bottom:12px;background:var(--warn-bg);color:var(--ink)}
+.vtbl{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+.vtbl th{font-size:12px;color:var(--ink-3);font-weight:700;text-align:right;padding:4px 6px;border-bottom:1px solid var(--line)}
+.vtbl td{padding:5px 6px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.vtbl th:first-child,.vtbl td:first-child{text-align:left}
+.vtbl td.lo{color:var(--bad);font-weight:800}
+.vtbl td,.vtbl th{white-space:nowrap}
+.vout{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}
+.vout li{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:13.5px;padding:8px 10px;border-radius:10px;background:var(--surface-2)}
+.vout li b{font-variant-numeric:tabular-nums}
+.chart .vband{fill:color-mix(in srgb,var(--plan) 20%,transparent)}
+.chart .vline{fill:none;stroke:var(--plan);stroke-width:2;stroke-linejoin:round}
+.chart .vnorm{stroke:var(--bad);stroke-width:1.5;stroke-dasharray:5 4}
+.chart .vnom{stroke:var(--ink-3);stroke-width:1;stroke-dasharray:2 4}
+@media(max-width:900px){.vgrid{grid-template-columns:1fr}}
 
 /* list */
 .inc{display:grid;gap:10px}
@@ -759,6 +778,7 @@ function buildLayout() {
     ${head("Статистика", "Колко често, кога и колко дълго спира токът", PER)}
     <div class="kpis" id="kpis"></div>
     <div class="grid">
+      ${D.sensor ? card("c-volt", "zap", "Напрежение и спирания — датчик в селото", `<span class="muted small" id="volt-upd"></span>`) : ""}
       ${card("c-cal", "cal", "Кога е нямало ток",
         `<div class="seg" id="calmode"><button data-m="cal" aria-pressed="true">Календар</button><button data-m="week">Последните 7 дни</button></div>`, "c7")}
       ${card("c-when", "hour", "Кога спира токът", `<span class="muted small">само непланираните</span>`, "c5")}
@@ -889,7 +909,7 @@ function renderAll() {
   renderAddr(); renderKpis(); renderNorms(); renderPlanned(); renderHistory(); renderMap(); renderPromise();
   $("#c-week").hidden ? renderCal() : renderWeek();
   renderHour(); renderWd(); renderCompare($("#cmpmode [aria-pressed=true]").dataset.m); renderList();
-  renderWater(); renderWaterStats(); renderWaterList(); updateBoardTabs();
+  renderWater(); renderWaterStats(); renderWaterList(); updateBoardTabs(); renderSensor();
 }
 
 /* ---------------- моят адрес ---------------- */
@@ -1867,6 +1887,85 @@ function renderWaterList() {
 }
 
 /* ---------------- бележки ---------------- */
+
+/* ---------------- датчик в селото (Shelly → ThingSpeak → sensor.py) ---------------- */
+const fV = v => v == null ? "—" : (Math.round(v * 10) / 10).toString().replace(".", ",");
+const fSec = s => s < 90 ? `до ${s} сек` : fH(s / 3600);
+function renderSensor() {
+  const S = D.sensor, body = $("#c-volt .body"); if (!S || !body) return;
+  const last = S.last, lt = last && P(last.t), age = lt ? (Date.now() - lt) / 6e4 : Infinity;
+  const live = age < 6;
+  if (S.checked) $("#volt-upd").textContent = `обновено ${fT(P(S.checked))}`;
+  const stl = !lt ? `<span class="led off"></span>Още няма данни от датчика${S.status === "nokey" ? " (липсва ключ за четене на канала)" : ""}.`
+    : live ? `<span class="led"></span>На линия · последно измерване ${fT(lt)}: <b>${fV(last.v)} V</b>`
+    : `<span class="led off"></span>Няма сигнал от ${fDT(lt)} — спрян ток или интернет там, където е датчикът (последно ${fV(last.v)} V).`;
+  const test = S.mode !== "live" ? `<div class="vtest"><b>Пробен режим.</b> Датчикът още не е в ${esc(title(D.city))} — данните са само за проверка, че всичко работи.</div>` : "";
+  const place = [S.place, S.tp && `захранва се от ТП ${S.tp}`].filter(Boolean).map(x => ` · ${esc(x)}`).join("");
+  // последните 7 дни
+  const d7 = S.daily.slice(-7), n = d7.reduce((a, d) => a + d.n, 0);
+  const avg = n ? d7.reduce((a, d) => a + d.avg * d.n, 0) / n : null;
+  const amin = d7.length ? Math.min(...d7.map(d => d.avg_min)) : null, abs = d7.length ? Math.min(...d7.map(d => d.min)) : null;
+  const bad = d7.reduce((a, d) => a + d.lo + d.hi, 0), okp = n ? 100 * (1 - bad / n) : null;
+  const okTxt = okp == null ? "—" : okp >= 99.95 ? "100%" : okp.toFixed(1).replace(".", ",") + "%";
+  const outs = S.outages.slice().reverse(), o7 = outs.filter(o => P(o.on) >= new Date(Date.now() - 7 * DAY)).length;
+  const days = S.daily.slice(-14).reverse();
+  body.innerHTML = `${test}<div class="vst">${stl}${place}</div>
+  <div class="vgrid">
+    <div><div class="sublab" style="margin-bottom:8px">ПОСЛЕДНИТЕ 7 ДНИ${d7.length < 7 && d7.length ? ` (${d7.length} ${d7.length === 1 ? "ден" : "дни"} данни)` : ""}</div><div class="wk">
+      <div><b class="num">${fV(avg)} V</b><span>средно напрежение</span></div>
+      <div><b class="num" style="${amin != null && amin < 207 ? "color:var(--bad)" : ""}">${fV(amin)} V</b><span>най-ниско (10-мин. средно)</span></div>
+      <div><b class="num" style="${okp != null && okp < 95 ? "color:var(--bad)" : ""}">${okTxt}</b><span>от времето в нормата 207–253 V (изискване: ≥ 95%)</span></div>
+      <div><b class="num">${o7}</b><span>спирания, засечени от датчика</span></div></div>
+      ${abs != null ? `<p class="note">Най-ниска моментна стойност: ${fV(abs)} V.</p>` : ""}</div>
+    <div><div class="sublab">Напрежение · последните ${S.recent.length > 144 ? "72" : "24"} часа (10-минутни стойности)</div><div id="v-chart"></div>
+      <p class="note">Линия — средно за 10 минути, лента — най-ниско и най-високо за интервала. Прекъснатата червена линия е долната граница 207 V (230 V − 10%, БДС EN 50160).</p></div>
+  </div>
+  ${days.length ? `<div class="sublab" style="margin-top:16px">По дни</div><div style="overflow-x:auto"><table class="vtbl"><thead><tr><th>Ден</th><th>Средно</th><th title="Най-ниско 10-минутно средно">Мин. 10′</th><th title="Най-ниска моментна стойност">Мин.</th><th>Макс.</th><th title="Време под 207 V">&lt; 207 V</th></tr></thead><tbody>
+    ${days.map(d => { const dd = P(d.d + "T00:00"); return `<tr><td>${WD[dd.getDay()]} ${fD(dd)}</td><td>${fV(d.avg)}</td><td class="${d.avg_min < 207 ? "lo" : ""}">${fV(d.avg_min)}</td><td class="${d.min < 207 ? "lo" : ""}">${fV(d.min)}</td><td>${fV(d.max)}</td><td class="${d.lo ? "lo" : ""}">${d.lo ? fH(d.lo / 6) : "—"}</td></tr>`; }).join("")}
+  </tbody></table></div>` : ""}
+  ${days.length ? `<p class="note">Мин. 10′ — най-ниското 10-минутно средно (по него се преценява нормата); Мин. — най-ниската моментна стойност.</p>` : ""}
+  <div class="sublab" style="margin-top:16px">Спирания, засечени от датчика</div>
+  ${outs.length ? `<ul class="vout">${outs.slice(0, 30).map(o => { const a = P(o.off), b = P(o.on); return `<li><b>${WD[b.getDay()]} ${fD(b)}</b>
+      <span>спря след ${fT(a)}, дойде в <b>${pad(b.getHours())}:${pad(b.getMinutes())}:${pad(b.getSeconds())}</b></span>
+      <span class="muted">${fSec(o.sec)}</span>${o.erm ? `<span class="chip">ЕРМ го показва</span>` : `<span class="chip" style="background:var(--warn-bg);color:var(--warn)">не е на картата на ЕРМ</span>`}</li>`; }).join("")}</ul>`
+    : `<div class="empty" style="padding:12px">Няма засечени спирания${lt ? ` от ${fD(P(S.recent.length ? S.recent[0][0] : last.t))}` : ""}.</div>`}
+  <p class="note">Смарт контакт без батерия, включен в обикновен контакт, мери напрежението на всеки 10 секунди и праща данни всяка минута. При спрян ток изгасва и при идването му тръгва отначало — така се засичат и спирания за няколко секунди, които ЕРМ не публикува. Началото е „след“ последния сигнал (до 1 мин по-късно); часът на идване е точен до секунди. Мерено е в един контакт — напрежението в различните части на селото може да е различно.</p>`;
+  voltChart($("#v-chart"), S.recent);
+}
+function voltChart(el, rows) {
+  if (!el) return;
+  if (!rows.length) { el.innerHTML = `<div class="empty" style="padding:12px">Още няма завършени 10-минутни интервали.</div>`; return; }
+  const W = Math.max(280, el.clientWidth || Math.min(innerWidth - 64, 760)), Hh = W < 500 ? 190 : 210, top = 12, bot = 24, left = 34, right = 6;
+  const pts = rows.map(r => ({t: P(r[0]), v: r[1], mn: r[2], mx: r[3]}));
+  const t0 = +pts[0].t, t1 = Math.max(+pts[pts.length - 1].t + 6e5, t0 + 6 * H);
+  const lo = Math.min(204, ...pts.map(p => p.mn)) - 2, hi = Math.max(236, ...pts.map(p => p.mx)) + 2;
+  const X = t => left + (t - t0) / (t1 - t0) * (W - left - right), Y = v => top + (hi - v) / (hi - lo) * (Hh - top - bot);
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Напрежение през последните часове"><g class="grid">`;
+  for (let v = Math.ceil(lo / 10) * 10; v <= hi; v += 10) s += `<line x1="${left}" x2="${W - right}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${left - 4}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+  s += `</g>`;
+  // дялове без прекъсване (дупка > 25 мин = няма данни)
+  const segs = []; let cur = [];
+  pts.forEach((p, k) => { if (k && p.t - pts[k - 1].t > 25 * 6e4) { segs.push(cur); cur = []; } cur.push(p); }); segs.push(cur);
+  for (const g of segs) {
+    const xs = g.map(p => X(+p.t + 3e5));
+    if (g.length === 1) { s += `<line x1="${xs[0]}" x2="${xs[0]}" y1="${Y(g[0].mx)}" y2="${Y(g[0].mn)}" stroke="var(--plan)" stroke-width="3"/>`; continue; }
+    s += `<path class="vband" d="M${g.map((p, k) => `${xs[k]},${Y(p.mx)}`).join(" L")} L${g.slice().reverse().map((p, k) => `${xs[g.length - 1 - k]},${Y(p.mn)}`).join(" L")} Z"/>`;
+    s += `<path class="vline" d="M${g.map((p, k) => `${xs[k]},${Y(p.v)}`).join(" L")}"/>`;
+  }
+  s += `<line class="vnorm" x1="${left}" x2="${W - right}" y1="${Y(207)}" y2="${Y(207)}"/><text x="${W - right}" y="${Y(207) + 14}" text-anchor="end" style="fill:var(--bad)">207 V</text>`;
+  s += `<line class="vnom" x1="${left}" x2="${W - right}" y1="${Y(230)}" y2="${Y(230)}"/><text x="${W - right}" y="${Y(230) - 4}" text-anchor="end">230 V</text>`;
+  // часове по оста
+  const span = (t1 - t0) / H, step = span > 48 ? 12 : span > 18 ? 6 : span > 8 ? 3 : 1;
+  const d = new Date(t0); d.setMinutes(0, 0, 0); d.setHours(d.getHours() + 1);
+  for (; +d <= t1; d.setHours(d.getHours() + 1)) if (d.getHours() % step === 0) {
+    const x = X(+d); s += `<line x1="${x}" x2="${x}" y1="${Hh - bot}" y2="${Hh - bot + 4}" stroke="var(--line)"/><text x="${x}" y="${Hh - 6}" text-anchor="middle">${d.getHours() === 0 ? fD(d) : pad(d.getHours()) + ":00"}</text>`;
+  }
+  const bw = Math.max(2, X(t0 + 6e5) - X(t0));
+  pts.forEach(p => { s += `<rect class="hit" x="${X(+p.t)}" y="${top}" width="${bw}" height="${Hh - top - bot}" data-tip="<b>${fD(p.t)} ${fT(p.t)}–${fT(new Date(+p.t + 6e5))}</b><br>средно ${fV(p.v)} V<br>мин. ${fV(p.mn)} · макс. ${fV(p.mx)} V"/>`; });
+  el.innerHTML = s + `</svg>`;
+  bindTips(el);
+}
+
 function renderFoot() {
   const f = P(D.first_check);
   $("#foot").innerHTML = `<h4>Как се събират данните</h4><ul>
@@ -1877,6 +1976,7 @@ function renderFoot() {
     <li>Планирани прекъсвания: дневните графици (PDF) на ЕРМ Запад, проверявани на 6 часа.</li>
     <li>Ток в с. Добри дол (община Лом), където е помпената станция за водата: картата на ЕРМ на ~1 час, само за сведение. Предупреждение за водата ще има едва когато се знае кой трафопост захранва станцията.</li>
     <li>Вода: обявените аварии на ВиК Видин за ${esc(title(D.city))} (проверка на ~1 час, с точния час на публикуване) и съобщенията на ВиК Монтана за ПС „Добри дол“. Показва се само обявеното — необявените спирания не се виждат.</li>
+    ${D.sensor ? `<li>Датчик в селото: смарт контакт Shelly мери напрежението на всеки 10 сек и праща средно/мин./макс. всяка минута (ThingSpeak); спиранията се засичат по рестарта на контакта. Норма за напрежението: 230 V ± 10% (207–253 V) за 95% от 10-минутните стойности за седмица, БДС EN 50160.${D.sensor.mode !== "live" ? " В момента е в пробен режим." : ""}</li>` : ""}
     <li>Улици и номера по трафопости: справката на ЕРМ Запад, обновява се веднъж седмично. Някои адреси ЕРМ посочва при повече от един трафопост.</li>
     <li>Карта, контур на селото и улици: © сътрудници на OpenStreetMap (ODbL); сателит: Esri. Генерирано: ${fDT(NOW)}.</li></ul>`;
 }
