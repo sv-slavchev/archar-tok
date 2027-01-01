@@ -652,7 +652,7 @@ addEventListener("scroll", hideTip, {passive: true});
 
 /* ---------------- данни ---------------- */
 const meterDots = [];
-let D, NOW, CITY, MAIN_TPS, ALL, MAIN, WV = [], WM = [], wSrc = "vidin", wShown = 10, wMonAll = false, periodDays = 30, map, tpLayers = {}, mapMode = "now";
+let D, NOW, CITY, MAIN_TPS, ALL, MAIN, WV = [], WM = [], wSrc = "vidin", wShown = 10, wMonAll = false, periodDays = 30, map, tpLayers = {}, mapMode = "now", SOUT = [];
 
 fetch("data.json?" + Date.now()).then(r => r.json()).then(init).catch(e => {
   $("#app").innerHTML = `<div class="empty">Данните не можаха да се заредят (${esc(e.message)}).</div>`;
@@ -664,6 +664,8 @@ function init(data) {
   ALL = D.incidents.map(i => ({...i, b: P(i.b), e: i.ongoing ? NOW : P(i.e), exp: P(i.exp), exp0: P(i.exp0), main: isMain(i.city)}));
   ALL.forEach(i => { if (i.ongoing) i.h = (NOW - i.b) / H; });
   MAIN = ALL.filter(i => i.main);
+  // реални спирания от датчика в селото (в истински режим); ERM = дали ЕРМ ги е показал
+  SOUT = D.sensor && D.sensor.mode === "live" ? D.sensor.outages.map(o => ({b: P(o.off), e: P(o.on), h: o.sec / 3600, sec: o.sec, erm: o.erm, sensor: true, planned: false, main: true, tps: []})).filter(o => o.b && o.e) : [];
   prepWater();
   MAIN_TPS = Object.entries(D.tps).filter(([k, t]) => isMain(t.city)).map(([k]) => k);
   const nice = title(D.city);
@@ -1359,9 +1361,10 @@ function renderKpis() {
   const whole = L.filter(i => scope(i).whole).length;
   const uw = u.filter(i => i.w), calm = uw.filter(i => !i.w.bad).length;
   const avg = L.length ? L.reduce((s, i) => s + i.h, 0) / L.length : 0;
+  const SU = inPeriod(SOUT).filter(o => !o.erm);
   const k = (ic, lab, v, d) => `<div class="kpi"><div class="k">${icon(ic)}${lab}</div><div class="v num">${v}</div><div class="d">${d}</div></div>`;
   $("#kpis").innerHTML =
-    k("zapoff", "Прекъсвания", L.length, `<span class="chip"><i class="sw u"></i>${u.length} ${u.length === 1 ? "непланирано" : "непланирани"}</span> <span class="chip"><i class="sw p"></i>${p.length} ${p.length === 1 ? "планирано" : "планирани"}</span>`) +
+    k("zapoff", SOUT.length ? "Прекъсвания по ЕРМ" : "Прекъсвания", L.length, `<span class="chip"><i class="sw u"></i>${u.length} ${u.length === 1 ? "непланирано" : "непланирани"}</span> <span class="chip"><i class="sw p"></i>${p.length} ${p.length === 1 ? "планирано" : "планирани"}</span>${SOUT.length ? ` <span class="chip" style="color:var(--bad)" title="Реални спирания, засечени от датчика в селото, които ЕРМ не е показал">+${SU.length} необявени (датчик)</span>` : ""}`) +
     k("clock", "Общо без ток", `${fHs(hrs)}<small>ч</small>`, periodDays ? `${(hrs / (periodDays * 24) * 100).toFixed(1).replace(".", ",")}% от времето` : "за целия период") +
     k("hour", "Средно на прекъсване", L.length ? fH(avg) : "—", longest ? `най-дълго: ${fH(longest.h)} (${fD(longest.b)})` : "няма данни") +
     k("home", "Цялото село", L.length ? `${whole}<small>от ${L.length}</small>` : "—", "пъти е спирал целият Арчар, а не само част") +
@@ -1660,6 +1663,8 @@ function dayHours() {
 function renderCal() {
   const body = $("#cal-cal");
   const dh = dayHours(), first = D.first_check ? startOfDay(P(D.first_check)) : startOfDay(NOW);
+  const sd = {};                                           // спирания по датчика за деня
+  SOUT.forEach(o => { const k = dayKey(o.e); (sd[k] ||= {n: 0, u: 0}); sd[k].n++; if (!o.erm) sd[k].u++; });
   const since = Math.ceil((NOW - first) / DAY / 7) + 1;
   const bw = body.clientWidth || 600, fit = Math.floor((bw - 26) / 16);
   const weeks = Math.min(53, Math.max(Math.min(fit, 16), since));
@@ -1684,7 +1689,10 @@ function renderCal() {
       else { fill = "var(--s0)"; t = `<b>${WDL[d.getDay()]}, ${fDY(d)}</b><br>${checks ? "без прекъсвания" : "няма успешни проверки"}`;
         if (!checks && d < end) extra = `stroke="var(--warn)" stroke-width="1"`; }
       if (v && v.p === v.n) extra = `stroke="var(--plan)" stroke-width="1.5"`;
+      const sv = sd[k];
+      if (sv) t += `<br>Датчик в селото: ${sv.n} ${sv.n === 1 ? "спиране" : "спирания"}${sv.u ? ` (${sv.u} необявени от ЕРМ)` : ""}`;
       s += `<rect class="cal-cell" x="${x}" y="${y}" width="${c}" height="${c}" rx="3" fill="${fill}" ${extra} data-tip="${esc(t)}"/>`;
+      if (sv) s += `<circle cx="${x + c / 2}" cy="${y + c / 2}" r="${Math.max(2.5, c / 5)}" fill="${sv.u ? "var(--bad)" : "var(--ink-2)"}" pointer-events="none"/>`;
     }
   }
   s += `</svg>`;
@@ -1692,7 +1700,8 @@ function renderCal() {
     <div class="legend"><span class="muted">Часове без ток на ден:</span>
       <span class="ramp"><i style="background:var(--s0)"></i>0</span><span class="ramp"><i style="background:var(--s1)"></i>&lt;1</span><span class="ramp"><i style="background:var(--s2)"></i>1–3</span><span class="ramp"><i style="background:var(--s3)"></i>3–6</span><span class="ramp"><i style="background:var(--s4)"></i>6–10</span><span class="ramp"><i style="background:var(--s5)"></i>10+</span>
       <span class="ramp"><i style="background:var(--s3);outline:1.5px solid var(--plan);outline-offset:-1.5px"></i>само планирани</span>
-      <span class="ramp"><i style="border:1px dashed var(--line)"></i>преди наблюдението</span></div>`;
+      <span class="ramp"><i style="border:1px dashed var(--line)"></i>преди наблюдението</span>
+      ${SOUT.length ? `<span class="ramp"><i style="background:var(--s0);display:inline-grid;place-items:center"><b style="width:5px;height:5px;border-radius:50%;background:var(--bad)"></b></i>спиране по датчика, необявено от ЕРМ</span>` : ""}</div>`;
   bindTips(body);
   const sc = $("#calscroll"); sc.scrollLeft = sc.scrollWidth;
 }
@@ -1749,12 +1758,17 @@ function renderCompare(m = "n") {
 let listShown = 12, listFilter = "all", listScope = "main";
 function renderList() {
   const F = {all: () => true, u: i => !i.planned, p: i => i.planned, long: i => i.h > 8};
-  const src = listScope === "all" ? ALL : MAIN;
+  const src = listScope === "all" ? ALL : MAIN.concat(SOUT.filter(o => !o.erm));     // + необявените спирания от датчика
   const body = $("#c-list .body"), L = inPeriod(src).filter(F[listFilter]).slice().sort((a, b) => b.b - a.b);
+  const nS = L.filter(i => i.sensor).length;
   const per = periodDays ? `последните ${periodDays} дни` : "целия период";
-  const head = `<p class="muted small" style="margin:0 0 10px">${L.length} прекъсван${L.length === 1 ? "е" : "ия"} за ${per} · ${listScope === "all" ? "цялата община " + esc(D.obstina) : esc(title(D.city))}. Наблюдението е от ${D.first_check ? fDY(P(D.first_check)) : "—"}; по-кратките от 15–30 мин и непубликуваните от ЕРМ не се виждат.</p>`;
+  const head = `<p class="muted small" style="margin:0 0 10px">${L.length} прекъсван${L.length === 1 ? "е" : "ия"}${nS ? ` (${nS} засечени само от датчика)` : ""} за ${per} · ${listScope === "all" ? "цялата община " + esc(D.obstina) : esc(title(D.city))}. Наблюдението е от ${D.first_check ? fDY(P(D.first_check)) : "—"}${SOUT.length ? "; кратките и непубликуваните от ЕРМ се виждат само ако ги засече датчикът в селото." : "; по-кратките от 15–30 мин и непубликуваните от ЕРМ не се виждат."}</p>`;
   if (!L.length) { body.innerHTML = head + `<div class="empty">Няма прекъсвания в избрания период.</div>`; return; }
   const item = i => {
+    if (i.sensor) return `<div class="item"><div class="ico u">${icon("zapoff")}</div>
+      <div><div class="t">${WDL[i.b.getDay()][0].toUpperCase() + WDL[i.b.getDay()].slice(1)}, ${fDY(i.b)} · ${fT(i.b)}–${fT(i.e)}</div>
+      <div class="m"><span class="chip"><i class="sw u"></i>засечено от датчика в селото</span><span class="chip bad">не е в справката на ЕРМ</span></div></div>
+      <div class="dur num">${i.sec < 90 ? i.sec + " сек" : fH(i.h)}<small>без ток (най-много)</small></div></div>`;
     const s = scope(i), w = i.w;
     const wc = (!w || i.planned) ? "" : w.bad ? `<span class="chip bad">${icon(w.storm ? "zap" : w.snow ? "cloud" : "wind")} ${w.storm ? "буря" : w.snow ? "сняг" : w.gust >= D.thresholds.gust ? "вятър " + w.gust + " км/ч" : "дъжд " + w.rain + " мм"}</span>`
       : `<span class="chip">${icon("sun")} спокойно време</span>`;
@@ -1921,8 +1935,8 @@ function renderReal() {
   const rows = Object.entries(W).slice(-10).reverse(), mx = Math.max(1, ...rows.map(([, v]) => Math.max(v.e, v.r)));
   const pct = real.length ? Math.round(100 * unann.length / real.length) : 0;
   body.innerHTML = `<div class="wk" style="grid-template-columns:repeat(3,1fr)">
-    <div><b class="num">${erm.length}</b><span>прекъсвания, обявени от ЕРМ${S.tp ? ` за ТП ${esc(S.tp)}` : ""}</span></div>
-    <div><b class="num">${real.length}</b><span>реални спирания по датчика</span></div>
+    <div><b class="num">${erm.length}</b><span>обявени от ЕРМ${S.tp ? ` за ТП ${esc(S.tp)}` : ""} от ${fD(from)}</span></div>
+    <div><b class="num">${real.length}</b><span>реални спирания по датчика от ${fD(from)}</span></div>
     <div><b class="num" style="${unann.length ? "color:var(--bad)" : ""}">${unann.length}</b><span>необявени от ЕРМ${real.length ? ` (${pct}%)` : ""}</span></div></div>
   <p class="note">За ${days} ${days === 1 ? "ден" : "дни"} от ${fD(from)}, откакто датчикът е в селото.${missed.length ? ` ЕРМ е показал ${missed.length} прекъсвания, при които датчикът не е засякъл спиране (отменени или в друга част на селото).` : ""}</p>
   ${rows.length > 1 || real.length ? `<div class="sublab" style="margin-top:12px">По седмици</div>
