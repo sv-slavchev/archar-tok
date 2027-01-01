@@ -10,6 +10,9 @@
 
   python sensor.py              — винаги
   python sensor.py --if-needed  — най-много веднъж на ~10 мин (т.е. при всяко пускане на проверката)
+  python sensor.py --probe      — бърза проба (1 заявка към ThingSpeak, нищо не записва):
+                                  извежда event=down|up|none за GitHub Actions. Пуска се на всеки 5 мин;
+                                  при down/up се прави пълна проверка веднага (вкл. сайта на ЕРМ).
 
 Нужен е Read API Key на канала в променливата THINGSPEAK_READ_KEY (GitHub → Settings → Secrets → Actions).
 Настройки (номер на канала, пробен/истински режим, от кога се броят данните): data/sensor_config.json
@@ -36,6 +39,7 @@ OUT = os.path.join(DATA, "sensor.json")
 TEN = os.path.join(DATA, "sensor_10min.csv")
 OUTG = os.path.join(DATA, "sensor_outages.csv")
 EVERY_MIN = 10
+DOWN_AFTER_S = 240     # датчикът „мълчи“ повече от 4 мин → вероятно няма ток
 WARMUP_S = 60          # първата минута след включване: измерването още се стабилизира — не се брои
 REBOOT_SLACK_S = 90    # допуск при сравняване на uptime с изминалото време
 FMT = "%Y-%m-%d %H:%M"
@@ -119,7 +123,49 @@ def append(path, header, rows):
         w.writerows(rows)
 
 
+def set_output(k, v):
+    p = os.environ.get("GITHUB_OUTPUT")
+    if p:
+        with open(p, "a", encoding="utf-8") as f:
+            f.write(f"{k}={v}\n")
+
+
+def probe():
+    """Сравнява последния запис в ThingSpeak със запазеното състояние (data/sensor.json)."""
+    cfg = read_json(CFG, {})
+    st = read_json(OUT, {})
+    ev = "none"
+    try:
+        if cfg.get("channel") and cfg.get("mode") == "live":
+            params = {"api_key": os.environ.get("THINGSPEAK_READ_KEY", "").strip()}
+            r = requests.get(f"https://api.thingspeak.com/channels/{cfg['channel']}/feeds/last.json", params=params,
+                             timeout=20, headers={"User-Agent": monitor.UA})
+            j = r.json() if r.status_code == 200 else None
+            if isinstance(j, dict) and j.get("created_at"):
+                t = datetime.strptime(j["created_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+                up = num(j.get("field4"))
+                now = datetime.now(timezone.utc)
+                down = (now - t).total_seconds() > DOWN_AFTER_S
+                was_down = bool(st.get("down_since"))
+                prev = (st.get("state") or {}).get("prev")
+                rebooted = False
+                if prev and up is not None:
+                    pt = datetime.fromisoformat(prev["t"])
+                    dt = (t - pt).total_seconds()
+                    rebooted = dt > 0 and up + REBOOT_SLACK_S < prev["up"] + dt and up < dt + REBOOT_SLACK_S
+                if down and not was_down:
+                    ev = "down"
+                elif (not down and was_down) or (rebooted and not down):
+                    ev = "up"
+                print(f"Проба: последен запис {local(t):%H:%M:%S}, uptime {up}, мълчи {int((now - t).total_seconds())} сек → {ev}")
+    except (requests.RequestException, ValueError, KeyError) as e:
+        print(f"Проба: {type(e).__name__}")
+    set_output("event", ev)
+
+
 def main():
+    if "--probe" in sys.argv:
+        return probe()
     cfg = read_json(CFG, {})
     channel = cfg.get("channel")
     if not channel:
@@ -190,6 +236,8 @@ def main():
         state["from"] = floor10(last_t).isoformat()
 
         L = rows[-1]
+        silent = (now - L["t"]).total_seconds()
+        st["down_since"] = local(L["t"]).strftime("%Y-%m-%dT%H:%M:%S") if silent > DOWN_AFTER_S and cfg.get("mode") == "live" else None
         st["last"] = {"t": local(L["t"]).strftime("%Y-%m-%dT%H:%M:%S"), "v": L["v"], "vmin": L["vmin"], "vmax": L["vmax"],
                       "up": L["up"], "rssi": L["rssi"]}
         print(f"Датчик: {len(rows)} записа, последен {st['last']['t']} · {L['v']} V; нови спирания: {len(outs)}")

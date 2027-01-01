@@ -154,14 +154,27 @@ def events(D, now, on):
 
     S = D.get("sensor")
     live = S and S.get("mode") == "live"
-    # --- датчик ---
+    # --- датчик: известява само за по-дълги спирания (кратките „пуска-спира“ остават за статистиката) ---
     if on("sensor") and live:
+        ongoing = [i for i in main if i.get("ongoing")]
+        ds = P(S.get("down_since"))
+        if ds and now - ds < timedelta(hours=6):
+            erm_txt = ""
+            if ongoing:
+                exp = P(ongoing[-1].get("exp"))
+                erm_txt = f"\nЕРМ показва {'планирано прекъсване' if ongoing[-1].get('planned') else 'авария'}" + (f", очакван край {t(exp)}." if exp else ".")
+            else:
+                erm_txt = "\nЕРМ все още не показва прекъсване в справката си."
+            out.append((f"down-{S['down_since']}", "ch",
+                        f"⚠️ <b>Вероятно спрян ток в {place}</b> — датчикът в селото не отговаря от {t(ds)}.{erm_txt}{link}"))
         for o in S.get("outages", []):
             a, b = P(o["off"]), P(o["on"])
-            if b and now - b < timedelta(hours=3):
-                out.append((f"sens-{o['on']}", "ch",
-                            f"🔌 <b>Датчикът в селото: токът е спирал</b> — след {t(a)}, дойде в {b.strftime('%H:%M:%S')} ({sec(o['sec'])})."
-                            + ("\nЕРМ показва прекъсване по това време." if o.get("erm") else "\n<b>ЕРМ не го показва</b> в справката си.")))
+            if not b or now - b > timedelta(hours=3):
+                continue
+            if o.get("erm") or o.get("sec", 0) < 300:      # обявено от ЕРМ (идва тяхното известие) или кратко спиране
+                continue
+            out.append((f"sens-{o['on']}", "ch",
+                        f"✅ <b>Токът дойде</b> в {b.strftime('%H:%M')} (по датчика в селото) — без ток около {sec(o['sec'])}, от {t(a)}.\n<b>ЕРМ не е обявявал</b> това прекъсване."))
 
     # --- напрежение под нормата днес ---
     if on("voltage") and live and now.hour >= 22:

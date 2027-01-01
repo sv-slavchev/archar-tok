@@ -307,7 +307,8 @@ def minutes_since_last_run():
     return (datetime.now(TZ) - last).total_seconds() / 60
 
 
-NORMAL_MIN = 28   # без прекъсване: питаме сайта най-много веднъж на ~30 мин
+NORMAL_MIN = 28     # без прекъсване: питаме сайта най-много веднъж на ~30 мин
+BUSY_MIN = 13       # при прекъсване / планирано / мълчащ датчик: на ~15 мин
 
 
 def in_planned_window(t=None):
@@ -334,13 +335,29 @@ def in_planned_window(t=None):
     return False
 
 
+def sensor_down():
+    """Датчикът в селото мълчи (по последната пълна проверка) — тогава ЕРМ се пита на 15 мин, както при прекъсване."""
+    try:
+        with open(os.path.join(DATA, "sensor.json"), encoding="utf-8") as f:
+            return bool(json.load(f).get("down_since"))
+    except (OSError, ValueError):
+        return False
+
+
 def main():
     # --auto: пуска се на всеки 15 мин; пита сайта винаги, докато тече прекъсване или прозорец
     # на обявено планирано прекъсване, иначе само ако от последната проверка са минали поне NORMAL_MIN минути.
-    if "--auto" in sys.argv and not has_open(load()) and not in_planned_window():
+    ev = os.environ.get("SENSOR_EVENT", "")
+    if ev in ("down", "up"):
+        print(f"Датчикът в селото: {'мълчи — вероятно спрян ток' if ev == 'down' else 'отново работи'} → проверявам веднага.")
+    elif "--auto" in sys.argv:
+        # пуска се на всеки 5 мин; сайтът на ЕРМ се пита на ~15 мин при прекъсване / прозорец на планирано /
+        # мълчащ датчик, иначе на ~30 мин — както досега, за да не ни блокират
+        busy = has_open(load()) or in_planned_window() or sensor_down()
         m = minutes_since_last_run()
-        if m is not None and m < NORMAL_MIN:
-            print(f"Няма текущо прекъсване, последна проверка преди {m:.0f} мин — пропускам.")
+        limit = BUSY_MIN if busy else NORMAL_MIN
+        if m is not None and m < limit:
+            print(f"{'Тече прекъсване' if busy else 'Няма текущо прекъсване'}, последна проверка преди {m:.0f} мин — пропускам.")
             set_output("skipped", "true")
             return
     set_output("skipped", "false")
