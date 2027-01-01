@@ -7,6 +7,7 @@
 """
 import csv
 import json
+import re
 import os
 import sys
 from datetime import datetime, timedelta
@@ -39,7 +40,12 @@ def fetch(obstina=OBSTINA):
     s.headers.update({"User-Agent": UA, "Accept-Language": "bg,en;q=0.8"})
     try:
         # 1) отваряме страницата, за да получим бисквитките на защитата (Incapsula)
-        s.get(BASE, timeout=30)
+        page = s.get(BASE, timeout=30)
+        # страницата изрежда само общините с текущи прекъсвания — броим ги за цяла Западна България,
+        # за да се различи „няма прекъсвания в Арчар“ от „ЕРМ не публикува нищо никъде“
+        global PAGE_MUNIS
+        PAGE_MUNIS = sorted(set(re.findall(r"show_obstina\(\s*['\"]?([A-Z]{3}\d{2})", page.text or "")) |
+                            set(re.findall(r"id=[\"']([A-Z]{3}\d{2})(?:_\w+)?[\"']", page.text or ""))) if page.status_code == 200 else None
         # 2) същата заявка, която прави картата на сайта
         r = s.post(BASE, timeout=60,
                    data={"action": "draw", "gm_obstina": obstina, "lat": 0, "lon": 0},
@@ -48,6 +54,28 @@ def fetch(obstina=OBSTINA):
     except requests.RequestException as e:
         return f"error:{type(e).__name__}", []
     return parse(r.status_code, r.text)
+
+
+PAGE_MUNIS = None      # общините, които ЕРМ изрежда на страницата при последната заявка (None = неизвестно)
+
+
+def save_health(ts, status, n_recs):
+    """data/erm_health.json: кога за последно ЕРМ е показвал прекъсване някъде (по страницата или по нашите заявки)."""
+    p = os.path.join(DATA, "erm_health.json")
+    try:
+        with open(p, encoding="utf-8") as f:
+            h = json.load(f)
+    except (OSError, ValueError):
+        h = {}
+    h["checked"] = ts
+    if PAGE_MUNIS is not None:
+        h["munis"] = PAGE_MUNIS
+        if PAGE_MUNIS:
+            h["last_any"] = ts
+    if status == "ok" and n_recs:
+        h["last_any"] = ts
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(h, f, ensure_ascii=False, indent=1)
 
 
 def save_debug(code, text):
@@ -323,7 +351,8 @@ def main():
     rows = update(load(), status, recs, ts)
     save(rows)
     log_run(status, len(recs))
-    print(f"{ts}  {status}  записи: {len(recs)}")
+    save_health(ts, status, len(recs))
+    print(f"{ts}  {status}  записи: {len(recs)}" + (f"  · общини с прекъсвания на страницата: {len(PAGE_MUNIS)}" if PAGE_MUNIS is not None else ""))
     if status == "blocked":
         print("Сайтът блокира заявката (защита от ботове). Виж README.", file=sys.stderr)
 

@@ -9,7 +9,7 @@
 Ако спре само интернетът, uptime продължава да расте и това НЕ се брои за спиране.
 
   python sensor.py              — винаги
-  python sensor.py --if-needed  — най-много веднъж на ~25 мин
+  python sensor.py --if-needed  — най-много веднъж на ~10 мин (т.е. при всяко пускане на проверката)
 
 Нужен е Read API Key на канала в променливата THINGSPEAK_READ_KEY (GitHub → Settings → Secrets → Actions).
 Настройки (номер на канала, пробен/истински режим, от кога се броят данните): data/sensor_config.json
@@ -35,7 +35,7 @@ CFG = os.path.join(DATA, "sensor_config.json")
 OUT = os.path.join(DATA, "sensor.json")
 TEN = os.path.join(DATA, "sensor_10min.csv")
 OUTG = os.path.join(DATA, "sensor_outages.csv")
-EVERY_MIN = 25
+EVERY_MIN = 10
 WARMUP_S = 60          # първата минута след включване: измерването още се стабилизира — не се брои
 REBOOT_SLACK_S = 90    # допуск при сравняване на uptime с изминалото време
 FMT = "%Y-%m-%d %H:%M"

@@ -257,11 +257,25 @@ def sensor_block(incidents):
         if since and on < since:            # since може да е дата или „ГГГГ-ММ-ДД ЧЧ:ММ“
             continue
         a, b = datetime.strptime(off, "%Y-%m-%d %H:%M:%S"), datetime.strptime(on, "%Y-%m-%d %H:%M:%S")
-        erm = any(x and y and x - timedelta(minutes=20) <= b and a <= y + timedelta(minutes=20) for x, y in main_inc)
+        erm = any(x and y and x - timedelta(minutes=30) <= b and a <= y + timedelta(minutes=30) for x, y in main_inc)
         outs.append({"off": off.replace(" ", "T"), "on": on.replace(" ", "T"), "sec": int(r["най-много сек без ток"]), "erm": erm})
     return {"channel": cfg["channel"], "mode": cfg.get("mode", "test"), "since": since, "place": cfg.get("place", ""), "tp": cfg.get("tp"),
-            "checked": iso(dt(st.get("checked"))) if st.get("checked") else None, "status": st.get("status"),
+            "checked": (st.get("checked") or "").replace(" ", "T") or None,      # sensor.py пише „ГГГГ-ММ-ДД ЧЧ:ММ“ "status": st.get("status"),
             "last": st.get("last"), "daily": daily, "recent": recent, "outages": outs}
+
+
+def erm_health(runs):
+    """Кога за последно ЕРМ е показвал прекъсване (в Димово по нашите проверки или където и да е по страницата им)."""
+    h = read_json(os.path.join(DATA, "erm_health.json"), {}) or {}
+    cands = [dt(r["checked_at"]) for r in runs if r.get("status") == "ok" and r.get("records") not in ("0", "", None)]
+    la = h.get("last_any")
+    if la:
+        try:
+            cands.append(datetime.strptime(la, "%d.%m.%Y %H:%M"))
+        except ValueError:
+            pass
+    cands = [c for c in cands if c]
+    return {"last_any": iso(max(cands)) if cands else None, "munis": h.get("munis")}
 
 def main():
     now = datetime.now(TZ).replace(tzinfo=None, second=0, microsecond=0)
@@ -333,6 +347,7 @@ def main():
         "water": water_block(),
         "pump": pump_block(),
         "sensor": sensor_block(out_inc),
+        "erm_health": erm_health(runs),
         # съобщения на ЕРМ, че спира/ограничава плановите ремонти (erm_news.py)
         "erm_notices": (read_json(os.path.join(DATA, "erm_notice.json"), {}) or {}).get("notices", []),
     }
