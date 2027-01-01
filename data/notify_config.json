@@ -1,6 +1,14 @@
 {
- "channel": null,
+ "channel": "@tok_archar",
  "admin_chat": null,
- "enabled": {"power": true, "planned": true, "sensor": true, "water": true, "voltage": true, "monthly": true, "admin": true},
+ "enabled": {
+  "power": true,
+  "planned": true,
+  "sensor": true,
+  "water": true,
+  "voltage": true,
+  "monthly": true,
+  "admin": true
+ },
  "note": "channel: името на канала, напр. \"@tok_archar\" (ботът трябва да е администратор с право да публикува). admin_chat: твоят личен chat id за служебни бележки (по желание). enabled: изключи с false това, което не искаш."
 }
