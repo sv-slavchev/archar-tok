@@ -56,6 +56,12 @@ jobs:
         if: steps.mon.outputs.skipped != 'true'
         continue-on-error: true
         run: python pump.py --if-needed
+      - name: Датчик в селото — напрежение и спирания (ThingSpeak)
+        if: steps.mon.outputs.skipped != 'true'
+        continue-on-error: true
+        env:
+          THINGSPEAK_READ_KEY: ${{ secrets.THINGSPEAK_READ_KEY }}
+        run: python sensor.py --if-needed
       - name: Отчет
         if: steps.mon.outputs.skipped != 'true'
         run: python report.py
