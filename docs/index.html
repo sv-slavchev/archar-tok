@@ -665,7 +665,7 @@ function init(data) {
   ALL.forEach(i => { if (i.ongoing) i.h = (NOW - i.b) / H; });
   MAIN = ALL.filter(i => i.main);
   // реални спирания от датчика в селото (в истински режим); ERM = дали ЕРМ ги е показал
-  SOUT = D.sensor && D.sensor.mode === "live" ? D.sensor.outages.map(o => ({b: P(o.off), e: P(o.on), h: o.sec / 3600, sec: o.sec, erm: o.erm, sensor: true, planned: false, main: true, tps: []})).filter(o => o.b && o.e) : [];
+  SOUT = D.sensor && D.sensor.mode === "live" ? D.sensor.outages.filter(o => !o.test).map(o => ({b: P(o.off), e: P(o.on), h: o.sec / 3600, sec: o.sec, erm: o.erm, sensor: true, planned: false, main: true, tps: []})).filter(o => o.b && o.e) : [];
   prepWater();
   MAIN_TPS = Object.entries(D.tps).filter(([k, t]) => isMain(t.city)).map(([k]) => k);
   const nice = title(D.city);
@@ -1920,7 +1920,7 @@ function renderWaterList() {
 function renderReal() {
   const S = D.sensor, body = $("#c-real .body"); if (!S || S.mode !== "live" || !body) return;
   const from = S.since ? P(S.since.replace(" ", "T")) : (S.daily.length ? P(S.daily[0].d + "T00:00") : NOW);
-  const real = S.outages.map(o => ({...o, a: P(o.off), b: P(o.on)})).filter(o => o.b >= from);
+  const real = S.outages.filter(o => !o.test).map(o => ({...o, a: P(o.off), b: P(o.on)})).filter(o => o.b >= from);
   const unann = real.filter(o => !o.erm);
   const erm = MAIN.filter(i => i.e >= from && (!S.tp || i.tps.includes(S.tp)));
   // обявени от ЕРМ, но датчикът не е видял спиране (има смисъл само ако знаем трафопоста му)
@@ -1966,7 +1966,7 @@ function renderSensor() {
   const amin = d7.length ? Math.min(...d7.map(d => d.avg_min)) : null, abs = d7.length ? Math.min(...d7.map(d => d.min)) : null;
   const bad = d7.reduce((a, d) => a + d.lo + d.hi, 0), okp = n ? 100 * (1 - bad / n) : null;
   const okTxt = okp == null ? "—" : okp >= 99.95 ? "100%" : okp.toFixed(1).replace(".", ",") + "%";
-  const outs = S.outages.slice().reverse(), o7 = outs.filter(o => P(o.on) >= new Date(Date.now() - 7 * DAY)).length;
+  const outs = S.outages.slice().reverse(), o7 = outs.filter(o => !o.test && P(o.on) >= new Date(NOW - 7 * DAY)).length;
   const days = S.daily.slice(-14).reverse();
   body.innerHTML = `${test}<div class="vst">${stl}${place}</div>
   <div class="vgrid">
@@ -1984,9 +1984,9 @@ function renderSensor() {
   </tbody></table></div>` : ""}
   ${days.length ? `<p class="note">Мин. 10′ — най-ниското 10-минутно средно (по него се преценява нормата); Мин. — най-ниската моментна стойност.</p>` : ""}
   <div class="sublab" style="margin-top:16px">Спирания, засечени от датчика</div>
-  ${outs.length ? `<ul class="vout">${outs.slice(0, 30).map(o => { const a = P(o.off), b = P(o.on); return `<li><b>${WD[b.getDay()]} ${fD(b)}</b>
+  ${outs.length ? `<ul class="vout">${outs.slice(0, 30).map(o => { const a = P(o.off), b = P(o.on); return `<li${o.test ? ' style="opacity:.6"' : ""}><b>${WD[b.getDay()]} ${fD(b)}</b>
       <span>спря след ${fT(a)}, дойде в <b>${pad(b.getHours())}:${pad(b.getMinutes())}:${pad(b.getSeconds())}</b></span>
-      <span class="muted">${fSec(o.sec)}</span>${o.erm ? `<span class="chip">ЕРМ го показва</span>` : `<span class="chip" style="background:var(--warn-bg);color:var(--warn)">не е на картата на ЕРМ</span>`}</li>`; }).join("")}</ul>`
+      <span class="muted">${fSec(o.sec)}</span>${o.test ? `<span class="chip">проба — не се брои</span>` : o.erm ? `<span class="chip">ЕРМ го показва</span>` : `<span class="chip" style="background:var(--warn-bg);color:var(--warn)">не е на картата на ЕРМ</span>`}</li>`; }).join("")}</ul>`
     : `<div class="empty" style="padding:12px">Няма засечени спирания${lt ? ` от ${fD(P(S.recent.length ? S.recent[0][0] : last.t))}` : ""}.</div>`}
   <p class="note">Смарт контакт без батерия, включен в обикновен контакт, мери напрежението на всеки 10 секунди и праща данни всяка минута. При спрян ток изгасва и при идването му тръгва отначало — така се засичат и спирания за няколко секунди, които ЕРМ не публикува. Началото е „след“ последния сигнал (до 1 мин по-късно); часът на идване е точен до секунди. Мерено е в един контакт — напрежението в различните части на селото може да е различно.</p>`;
   voltChart($("#v-chart"), S.recent);

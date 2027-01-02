@@ -79,6 +79,7 @@ const title = s => s.toLowerCase().replace(/(^|[\s,.-])(\S)/g, (m, a, b) => a + 
 const MON = ["януари","февруари","март","април","май","юни","юли","август","септември","октомври","ноември","декември"];
 const penaltyEur = i => (i.ongoing || i.h <= 24) ? 0 : 15.34 + (i.h > 36 ? 10.23 * Math.ceil((i.h - 36) / 12) : 0);
 const eur = x => x.toFixed(2).replace(".", ",");
+const times = n => `${n} ${n === 1 ? "път" : "пъти"}`;
 function noticeCheck(i) {
   if (!i.planned || !D.planned_since) return null;
   if (i.b < new Date(+P(D.planned_since) + 2 * DAY)) return null;
@@ -134,7 +135,7 @@ function render() {
   const cityName = title(D.city);
   // датчик в селото: реални спирания и напрежение (само в истински режим)
   const S = D.sensor && D.sensor.mode === "live" ? D.sensor : null;
-  const SO = S ? S.outages.map(o => ({...o, a: P(o.off), b: P(o.on)})).filter(o => o.b >= from && o.a <= to) : [];
+  const SO = S ? S.outages.filter(o => !o.test).map(o => ({...o, a: P(o.off), b: P(o.on)})).filter(o => o.b >= from && o.a <= to) : [];
   const SOu = SO.filter(o => !o.erm);
   const SD = S ? S.daily.filter(d => { const x = P(d.d + "T12:00"); return x >= from && x <= to; }) : [];
   const sN = SD.reduce((a, d) => a + d.n, 0), sBad = SD.reduce((a, d) => a + d.lo + d.hi, 0);
@@ -263,18 +264,24 @@ function render() {
 
   <div class="letter">
     <p class="noprint note" style="margin-top:0">Чернова на писмо — полетата в жълто се редактират директно тук, после „Печат / Запази като PDF“. Справката по-горе се прилага към писмото.</p>
-    <p style="text-align:right">ДО<br><b>„Електроразпределителни мрежи Запад“ ЕАД</b><br>klienti@ermzapad.bg</p>
-    <p style="text-align:center;font-weight:800;font-size:13pt;margin:18px 0 4px">ЖАЛБА</p>
-    <p style="text-align:center;margin-top:0">от <span contenteditable>[име и фамилия]</span>, клиентски номер (ИТН) <span contenteditable>[………]</span>,<br>
-      адрес: с. ${esc(cityName)}, ул. <span contenteditable>[улица]</span> № <span contenteditable>[№]</span>, тел. <span contenteditable>[телефон]</span></p>
-    <p contenteditable>Уважаеми господи,</p>
-    <p contenteditable>В периода ${fD(from)} – ${fD(to > NOW ? NOW : to)} електрозахранването в с. ${esc(cityName)}${tp ? ` (трафопост ${esc(tp)})` : ""} е прекъсвано ${all.length} пъти, от които ${u.length} непланирано, с обща продължителност ${fH(hrs)}${uw.length ? `; ${calm} от непланираните прекъсвания са станали при спокойно време, без силен вятър, валеж или буря` : ""}. Подробна справка по дати и часове е приложена.</p>
-    ${badList.length ? `<p contenteditable>${over24.length ? `При ${over24.length} от прекъсванията останахме без ток повече от 24 часа (${over24.map(i => fD(i.b)).join(", ")}). На основание чл. 58 от Общите условия моля да ми бъде изплатена дължимата неустойка (ориентировъчно ${eur(pen)} €).` : `${over8.length} от непланираните прекъсвания са продължили над 8 часа (${over8.map(i => fD(i.b)).join(", ")}).`}</p>` : ""}
-    ${SOu.length ? `<p contenteditable>Освен публикуваните прекъсвания, в същия период токът е спирал още ${SOu.length} пъти${SOu.length ? ` (${[...new Set(SOu.map(o => fD(o.b)))].join(", ")})` : ""}, без това да е отразено в справката за аварии и планирани ремонти на сайта на ЕРМ Запад — по данни от измервателно устройство в селото, приложени към справката. Много от тези спирания са кратки, но повтарящи се и могат да повредят електроуредите.</p>` : ""}
-    ${S && sLoDays.length ? `<p contenteditable>Измерванията показват и ниско напрежение: в ${sLoDays.length} ${sLoDays.length === 1 ? "ден" : "дни"} 10-минутното средно напрежение е падало под 207 V (най-ниско ${fV(sMin10)} V), което е извън допустимото по БДС EN 50160 (230 V ± 10%). Моля да бъде извършено измерване на качеството на напрежението на моя адрес и да бъдат предприети мерки за привеждането му в норма.</p>` : ""}
-    <p contenteditable>Моля да ми предоставите информация за причините за честите прекъсвания и за мерките, които ще бъдат предприети за подобряване на захранването в района, в срока по чл. 66 от Общите условия.</p>
-    <p>Приложение: Справка за прекъсванията за периода.</p>
-    <p style="display:flex;justify-content:space-between;margin-top:28px"><span>Дата: ${today}</span><span>Подпис: ……………………</span></p>
+    <p style="text-align:right">ДО<br><b>„ЕЛЕКТРОРАЗПРЕДЕЛИТЕЛНИ МРЕЖИ ЗАПАД“ ЕАД</b><br>e-mail: klienti@ermzapad.bg</p>
+    <p style="text-align:center;font-weight:800;font-size:13pt;margin:18px 0 4px">Ж А Л Б А</p>
+    <p style="text-align:center;margin-top:0">от <span contenteditable>[име, презиме и фамилия]</span>,<br>
+      клиент с ИТН (клиентски номер) <span contenteditable>[………]</span>,<br>
+      адрес на обекта: с. ${esc(cityName)}, общ. ${esc(title(D.obstina))}, обл. Видин, ул. <span contenteditable>[улица]</span> № <span contenteditable>[№]</span>,<br>
+      телефон за връзка: <span contenteditable>[телефон]</span></p>
+    <p style="margin-top:14px"><b>Относно:</b> <span contenteditable>чести прекъсвания на електрозахранването в с. ${esc(cityName)}${S && sLoDays.length ? " и ниско напрежение" : ""}</span></p>
+    <p contenteditable style="margin-top:14px">Уважаеми дами и господа,</p>
+    <p contenteditable>Уведомявам, че в периода ${fD(from)} г. – ${fD(to > NOW ? NOW : to)} г. електрозахранването в с. ${esc(cityName)}${tp ? ` (трафопост ${esc(tp)})` : ""} е прекъсвано ${times(all.length)}${all.length ? ` (${u.length === all.length ? (u.length === 1 ? "непланирано" : "всички непланирани") : `от тях ${u.length} ${u.length === 1 ? "непланирано" : "непланирани"}`})` : ""} с обща продължителност ${fH(hrs)}.${uw.length && calm ? ` ${calm === 1 ? (uw.length === 1 ? "Непланираното прекъсване е станало" : "Едно от непланираните прекъсвания е станало") : `${calm} от непланираните прекъсвания са станали`} при спокойно време – без силен вятър, валеж или буря.` : ""} Подробна справка по дати и часове е приложена.</p>
+    ${badList.length ? `<p contenteditable>${over24.length ? `${over24.length === 1 ? "При едно от прекъсванията" : `При ${over24.length} от прекъсванията`} електрозахранването е липсвало повече от 24 часа (${over24.map(i => fD(i.b) + " г.").join(", ")}). На основание чл. 58 от Общите условия моля да ми бъде изплатена дължимата неустойка (ориентировъчно ${eur(pen)} €).` : `${over8.length === 1 ? "Едно от непланираните прекъсвания е продължило" : `${over8.length} от непланираните прекъсвания са продължили`} над 8 часа (${over8.map(i => fD(i.b) + " г.").join(", ")}).`}</p>` : ""}
+    ${SOu.length ? `<p contenteditable>Освен публикуваните прекъсвания, в същия период електрозахранването е спирало още ${times(SOu.length)} (${[...new Set(SOu.map(o => fD(o.b) + " г."))].join(", ")}), без това да е отразено в справката за аварии и планирани ремонти на сайта на дружеството. Спиранията са установени с измервателно устройство в селото, а данните са приложени към справката. Макар и кратки, тези повтарящи се спирания могат да повредят електроуредите.</p>` : ""}
+    ${S && sLoDays.length ? `<p contenteditable>Измерванията показват и ниско напрежение: в ${sLoDays.length} ${sLoDays.length === 1 ? "ден" : "дни"} 10-минутната средна стойност на напрежението е падала под 207 V (най-ниско ${fV(sMin10)} V), което е извън допустимите граници по БДС EN 50160 (230 V ± 10 %). Моля да бъде извършено измерване на качеството на напрежението на адреса на обекта и да бъдат предприети мерки за привеждането му в норма.</p>` : ""}
+    <p contenteditable>Моля в срока по чл. 66 от Общите условия да ми бъде предоставена информация за причините за честите прекъсвания и за мерките, които ще бъдат предприети за подобряване на електрозахранването в района.</p>
+    <p><b>Приложение:</b> справка за прекъсванията на електрозахранването за периода ${fD(from)} г. – ${fD(to > NOW ? NOW : to)} г.</p>
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:28px">
+      <p style="margin:0">Дата: ${today} г.<br>с. ${esc(cityName)}</p>
+      <p style="margin:0;text-align:right">С уважение: ……………………<br><span contenteditable>([име и фамилия])</span></p>
+    </div>
   </div>`;
 }
 </script>
