@@ -256,11 +256,10 @@ def sensor_block(incidents):
         off, on = r["последен сигнал преди спирането"], r["токът дойде"]
         if since and on < since:            # since може да е дата или „ГГГГ-ММ-ДД ЧЧ:ММ“
             continue
-        if any(on.startswith(x) for x in cfg.get("ignore") or []):   # проби (изваден контакт) — по часа на идване
-            continue
+        test = any(on.startswith(x) for x in cfg.get("ignore") or [])   # проба (изваден контакт) — по часа на идване
         a, b = datetime.strptime(off, "%Y-%m-%d %H:%M:%S"), datetime.strptime(on, "%Y-%m-%d %H:%M:%S")
         erm = any(x and y and x - timedelta(minutes=30) <= b and a <= y + timedelta(minutes=30) for x, y in main_inc)
-        outs.append({"off": off.replace(" ", "T"), "on": on.replace(" ", "T"), "sec": int(r["най-много сек без ток"]), "erm": erm})
+        outs.append({"off": off.replace(" ", "T"), "on": on.replace(" ", "T"), "sec": int(r["най-много сек без ток"]), "erm": erm, "test": test})
     return {"channel": cfg["channel"], "mode": cfg.get("mode", "test"), "since": since, "place": cfg.get("place", ""), "tp": cfg.get("tp"),
             "checked": (st.get("checked") or "").replace(" ", "T") or None, "status": st.get("status"),
             "last": st.get("last"), "daily": daily, "recent": recent, "outages": outs}

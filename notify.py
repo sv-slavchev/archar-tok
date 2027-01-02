@@ -171,7 +171,7 @@ def events(D, now, on):
             a, b = P(o["off"]), P(o["on"])
             if not b or now - b > timedelta(hours=3):
                 continue
-            if o.get("erm") or o.get("sec", 0) < 300:      # обявено от ЕРМ (идва тяхното известие) или кратко спиране
+            if o.get("test") or o.get("erm") or o.get("sec", 0) < 300:      # обявено от ЕРМ (идва тяхното известие) или кратко спиране
                 continue
             out.append((f"sens-{o['on']}", "ch",
                         f"✅ <b>Токът дойде</b> в {b.strftime('%H:%M')} (по датчика в селото) — без ток около {sec(o['sec'])}, от {t(a)}.\n<b>ЕРМ не е обявявал</b> това прекъсване."))
@@ -212,7 +212,7 @@ def events(D, now, on):
         if longest:
             lines.append(f"Най-дълго: {dur(longest.get('h') or 0)} на {dm(P(longest['b']))}.")
         if live:
-            so = [o for o in S.get("outages", []) if P(o["on"]) and m0 <= P(o["on"]) < m1]
+            so = [o for o in S.get("outages", []) if not o.get("test") and P(o["on"]) and m0 <= P(o["on"]) < m1]
             un = [o for o in so if not o.get("erm")]
             dd = [x for x in S.get("daily", []) if m0.date().isoformat() <= x["d"] < m1.date().isoformat()]
             lines.append((f"Датчикът в селото: <b>{pl(len(so), 'реално спиране', 'реални спирания')}</b>, от тях <b>{len(un)}</b> необявени от ЕРМ." if so else "Датчикът в селото: не е засякъл спирания."))
